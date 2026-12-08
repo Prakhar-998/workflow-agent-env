@@ -3,10 +3,36 @@
 [![tests](https://github.com/Prakhar-998/workflow-agent-env/actions/workflows/tests.yml/badge.svg)](https://github.com/Prakhar-998/workflow-agent-env/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-**An RL-style environment and eval harness for LLM agents doing multi-step content-ops work:** read search
-data, update a sheet, fix drafts in a CMS, post to Slack, and get graded on what actually changed.
+**A test bench for AI agents that do office work.** An agent gets a task a content team would really have, such as "find
+the pages that lost the most traffic and write briefs for them". It works with simulated versions of Search Console, a
+spreadsheet, a CMS and Slack. Code then checks what actually changed.
 
-> **Status: in progress.** Everything is built. The model results are still to come.
+**Why it matters:** an agent can say a job is done when it isn't, or finish it and break something else on the way.
+Before you trust one with real tools, you need to measure both. The same setup can give a training signal, which is
+why it's built like a reinforcement learning (RL) environment.
+
+## Results
+
+**Gemini 3.5 Flash-Lite solved 29 of 45 episodes: 64%, with a 95% range of 50–77%.** It solved every easy one, but only
+3 of the 15 hard ones. An episode is one task with one set of generated data. "Solved" means everything was right and
+no rule was broken.
+
+| Agent | Solved (95% range) | Easy | Medium | Hard |
+|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | **64%** (50–77%) | 15 of 15 | 11 of 15 | 3 of 15 |
+| Hand-written solution: shows every task can be solved | 100% (92–100%) | 15 of 15 | 15 of 15 | 15 of 15 |
+| Writes every possible answer: shows guessing doesn't pay | 0% (0–8%) | 0 of 15 | 0 of 15 | 0 of 15 |
+
+The range covers luck on these 15 tasks. It says nothing about other tasks.
+
+**[See the full results](https://prakhar-jaiswal.netlify.app/demo/workflow-agent-env/)**, with failed episodes you can
+read step by step.
+
+**In progress**
+- **A second model:** the same 45 episodes with the open model `gpt-oss-120b` on Groq. The free plan's daily limit
+  spreads this over several days.
+- **Checking the failure labels:** simple rules label why each episode failed. I'm labelling all 16 Gemini failures by
+  hand to measure how often the rules are wrong. Until then, treat the labels as unverified.
 
 ## How it works
 
