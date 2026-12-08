@@ -58,6 +58,11 @@ def test_the_example_is_the_failure_with_the_lowest_seed():
     assert "fake, seed 101" in html and "fake, seed 102" not in html
 
 
+def test_too_long_episodes_are_shown():
+    failed = {**record_of(model()), "seed": 101, "error": "x", "too_long": True, "reward": None, "success": None}
+    assert "1 too long for API" in page(record_of(model()), failed)
+
+
 def test_missing_episodes_are_shown():
     others = [record_of(DoNothing(), seed=s) for s in (100, 101, 102)]
     assert "<small>2 missing</small>" in page(record_of(model()), *others)

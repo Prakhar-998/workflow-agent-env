@@ -4,6 +4,7 @@ from .base import (
     Provider,
     ProviderError,
     QuotaExhausted,
+    RequestTooLarge,
     Retrying,
     ToolCall,
     ToolOutput,
@@ -12,5 +13,5 @@ from .base import (
     WorkClock,
 )
 
-__all__ = ["ModelReply", "Provider", "ProviderError", "QuotaExhausted", "Retrying", "ToolCall", "ToolOutput",
-           "ToolOutputs", "UserText", "WorkClock"]
+__all__ = ["ModelReply", "Provider", "ProviderError", "QuotaExhausted", "RequestTooLarge", "Retrying",
+           "ToolCall", "ToolOutput", "ToolOutputs", "UserText", "WorkClock"]

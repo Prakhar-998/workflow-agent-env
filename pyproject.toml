@@ -14,7 +14,8 @@ dependencies = ["jsonschema>=4.18", "pyyaml>=6.0"]
 
 [project.optional-dependencies]
 gemini = ["google-genai>=1.40"]
-dev = ["google-genai>=1.40", "pytest>=7.4", "pytest-cov>=4.1", "mypy>=1.8", "ruff>=0.4", "types-jsonschema", "types-PyYAML"]
+groq = ["groq>=0.30"]
+dev = ["google-genai>=1.40", "groq>=0.30", "pytest>=7.4", "pytest-cov>=4.1", "mypy>=1.8", "ruff>=0.4", "types-jsonschema", "types-PyYAML"]
 
 [tool.setuptools.packages.find]
 include = ["workflow_env*"]

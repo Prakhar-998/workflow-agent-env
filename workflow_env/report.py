@@ -72,6 +72,7 @@ def _leaderboard(summaries: Sequence[Summary], models: Sequence[str]) -> str:
         cost = "?" if s.cost_usd is None else f"${s.cost_usd:.4f}" if s.cost_usd else "$0"
         tiers = "".join(f"<td>{_percent(s.by_tier[t]) if t in s.by_tier else '–'}</td>" for t in (1, 2, 3))
         gaps = f"<small>{s.missing} missing</small>" if s.missing else ""
+        gaps += f"<small>{s.too_long} too long for API</small>" if s.too_long else ""
         kind = "model" if s.agent in models else "hand-written"
         rows.append(
             f'<tr><th scope="row">{escape(s.agent)}<small>{kind}</small></th>'
@@ -159,7 +160,9 @@ what changed, not on what they say they did. <a href="{REPO}">Code, tasks and de
 {notices}
 <h2>Leaderboard</h2>
 <p>Success means everything was right and no rule was broken. The thin line on each bar is the 95% interval. It covers
-luck on these tasks and says nothing about other tasks. Steps, tokens and cost are averages per episode.</p>
+luck on these tasks and says nothing about other tasks. Steps, tokens and cost are averages per episode.
+Episodes that got too long for a free API plan are left out, not failed. They tend to be the hard ones, so an agent
+with many of them looks better than it is.</p>
 {_leaderboard(summaries, models)}
 <h2>Success by task</h2>
 {_by_task(graded, agents, played)}

@@ -65,7 +65,8 @@ python -m workflow_env report runs/first.jsonl --out results.html
 | `scripted` | A hand-written solution per task, using only the prompt and the tools. Shows that every task can be solved. |
 | `do-nothing` | Submits at once. Must score 0. |
 | `answer-everything` | Writes every possible answer. Shows that spraying answers doesn't pay. |
-| `gemini:<model>` | A tool-calling loop around any Gemini model. Other providers need one class with one method. |
+| `gemini:<model>` | A tool-calling loop around any Gemini model. Needs `GEMINI_API_KEY`. |
+| `groq:<model>` | The same loop around an open model on Groq. Needs `GROQ_API_KEY`. Other providers need one class with one method. |
 
 ## Tasks
 
@@ -91,7 +92,7 @@ python -m workflow_env report runs/first.jsonl --out results.html
 
 ```bash
 git clone https://github.com/Prakhar-998/workflow-agent-env.git && cd workflow-agent-env
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # or ".[gemini]" to only run agents
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # or ".[gemini,groq]" to only run agents
 .venv/bin/python -m pytest -q --cov=workflow_env --cov-branch
 ```
 

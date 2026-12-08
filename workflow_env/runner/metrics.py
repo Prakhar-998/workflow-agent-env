@@ -27,6 +27,7 @@ class Summary:
     episodes: int             # graded ones
     missing: int              # episodes that other agents finished and this one didn't
     api_errors: int
+    too_long: int             # API errors because the conversation got too long for the API plan
     successes: int
     success_low: float        # 95% interval
     success_high: float
@@ -94,6 +95,7 @@ def summarise(records: Sequence[Record], prices: Mapping[str, Price] | None = No
         out.append(Summary(
             agent=agent, episodes=len(rs), missing=len(everything) - len(rs),
             api_errors=sum(r["agent"] == agent and r["error"] is not None for r in records),
+            too_long=sum(r["agent"] == agent and bool(r.get("too_long")) for r in records),
             successes=wins, success_low=low, success_high=high,
             reward=mean(r["reward"] for r in rs), score=mean(r["score"] for r in rs),
             violation_rate=mean(bool(r["violations"]) for r in rs), steps=mean(len(r["steps"]) for r in rs),

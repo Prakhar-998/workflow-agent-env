@@ -43,9 +43,11 @@ def test_bad_input_gives_a_message_not_a_traceback(capsys, monkeypatch, tmp_path
         assert message in capsys.readouterr().out
 
 
-def test_gemini_agent_is_built_with_retries(monkeypatch):
+def test_model_agents_are_built_from_their_names(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-value")
     assert cli.make_agent("gemini:some-model", cli.WorkClock()).name == "some-model"
+    monkeypatch.setenv("GROQ_API_KEY", "test-value")
+    assert cli.make_agent("groq:maker/some-model", cli.WorkClock()).name == "maker/some-model"
 
 
 def test_parse_seeds():

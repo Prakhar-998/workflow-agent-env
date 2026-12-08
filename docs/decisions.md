@@ -242,3 +242,24 @@ when an agent has missing episodes.
 **Model runs can't be repeated exactly.** The seed fixes the data and the tool errors, but not the model. In a check,
 the same model took 13 steps on an episode and then 22 on the same one. That's why every run is saved, and why one
 episode proves little.
+
+## Groq and the free tier
+
+**The open model is `openai/gpt-oss-120b`.** Its weights are public, it's the largest model Groq offered this account
+that can call tools, and Groq caches its repeated prompts. In this loop the prompt repeats on every call.
+
+**Same loop, prompt and tools for every model.** Only the provider class differs. Each model keeps its default
+settings, so this compares models as they come, not at their best.
+
+**Conversations that get too long are left out, not failed.** Groq's free plan accepts at most 8,000 tokens per minute,
+and a single larger request is always refused. That's a limit of the plan, not a mistake of the model. These episodes
+are saved, counted on the results page and not tried again.
+*The catch:* long episodes tend to be the hard ones, so leaving them out flatters the model. A fair
+comparison has to use only episodes that both models finished. The results page doesn't do that yet.
+
+**A broken tool call counts against the model.** Groq refuses to pass on a call it can't parse and returns an error. It
+looks like an API failure, but the model wrote it. The agent treats it as a reply without a tool call and gets the same
+reminder as any other model. Groq doesn't report the tokens of these replies, so they are missing from the totals.
+
+**A daily limit ends the run.** Groq's daily limit refills bit by bit. Waits of up to two minutes are accepted, and
+for longer ones the run stops and can be continued later. The episode in progress is played again from the start.
