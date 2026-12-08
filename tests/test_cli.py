@@ -81,3 +81,14 @@ def test_run_reports_a_stopped_agent_and_summary_warns_about_gaps(capsys, monkey
     assert cli.main(["summary", str(out)]) == 0
     text = capsys.readouterr().out
     assert "fake: 3 episodes missing, 1 API errors" in text and "| ? |" in text
+
+
+def test_summary_compares_models_on_shared_episodes(capsys, tmp_path, monkeypatch):
+    out = tmp_path / "a.jsonl"
+    agents = {name: LLMAgent(FakeProvider([ModelReply(calls=(ToolCall("submit", {}),))])) for name in ("a", "b")}
+    for name, agent in agents.items():
+        agent.name = name
+    monkeypatch.setattr(cli, "make_agent", lambda name, *a: agents[name])
+    assert cli.main(["run", "--agents", "a", "b", "--tasks", "log_refresh", "--seeds", "100", "--out", str(out)]) == 0
+    assert cli.main(["summary", str(out)]) == 0
+    assert "On the 1 episodes that every model finished:\n  a: solved 0" in capsys.readouterr().out

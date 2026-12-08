@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from html import escape
 
 from .runner import LABELS, Finding, Summary, classify
+from .runner.metrics import compare_shared, model_names
 from .runner.records import Record, key_of
 from .runner.taxonomy import label_counts
 from .tasks import Task
@@ -84,6 +85,16 @@ def _leaderboard(summaries: Sequence[Summary], models: Sequence[str]) -> str:
                    "Tool errors", "Tokens", "Cost", "Episodes"), rows)
 
 
+def _shared(records: Sequence[Record]) -> str:
+    rows = [f'<tr><th scope="row">{escape(s.agent)}</th><td>{s.successes} of {s.episodes}</td><td>{s.only_here}</td>'
+            f"<td>{s.reward:.2f}</td></tr>" for s in compare_shared(records)]
+    if not rows:
+        return ""
+    return ("<h2>Models on the same episodes</h2><p>Only episodes that every model finished. This is the fair way to "
+            "compare them, but it still leaves out episodes that got too long for one of them.</p>"
+            + _table(("Model", "Solved", "Solved by no other model", "Reward"), rows))
+
+
 def _by_task(records: Sequence[Record], agents: Sequence[str], tasks: Mapping[str, Task]) -> str:
     rows = []
     for task in tasks.values():
@@ -137,7 +148,7 @@ def _examples(records: Sequence[Record], agents: Sequence[str], tasks: Mapping[s
 def render(records: Sequence[Record], summaries: Sequence[Summary], tasks: Mapping[str, Task]) -> str:
     graded = [r for r in records if r["error"] is None]
     agents = [s.agent for s in summaries]
-    models = [a for a in agents if any(r["model_calls"] for r in graded if r["agent"] == a)]
+    models = [a for a in agents if a in model_names(graded)]
     explained = models or agents  # failures of the hand-written agents are only interesting without models
     labels = {key_of(r): classify(r, tasks) for r in graded if r["agent"] in explained}
     found = {a: [f for key, f in labels.items() if key[0] == a] for a in explained}
@@ -164,6 +175,7 @@ luck on these tasks and says nothing about other tasks. Steps, tokens and cost a
 Episodes that got too long for a free API plan are left out, not failed. They tend to be the hard ones, so an agent
 with many of them looks better than it is.</p>
 {_leaderboard(summaries, models)}
+{_shared(graded)}
 <h2>Success by task</h2>
 {_by_task(graded, agents, played)}
 <h2>Why episodes failed</h2>

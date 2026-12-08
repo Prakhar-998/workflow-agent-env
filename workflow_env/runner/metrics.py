@@ -47,6 +47,16 @@ class Summary:
         return self.successes / self.episodes
 
 
+@dataclass(frozen=True)
+class Shared:
+    """One model's results on the episodes that every model finished."""
+    agent: str
+    episodes: int
+    successes: int
+    only_here: int  # solved by this model and no other
+    reward: float
+
+
 def wilson(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
     """95% interval for a success rate. Unlike the textbook formula it still works at 0% and 100%."""
     p = successes / n
@@ -73,6 +83,27 @@ def _rates(records: Sequence[Record], field: str) -> dict[Any, float]:
     for r in records:
         groups[r[field]].append(r["success"])
     return {k: mean(groups[k]) for k in sorted(groups)}
+
+
+def model_names(records: Sequence[Record]) -> list[str]:
+    """The agents that call a model, in order of appearance. The others are hand-written."""
+    return list(dict.fromkeys(r["agent"] for r in records if r["error"] is None and r["model_calls"]))
+
+
+def compare_shared(records: Sequence[Record]) -> list[Shared]:
+    """Compare models on equal terms. Empty if there are fewer than two or they have no finished episode in common."""
+    models = model_names(records)
+    played: dict[tuple[str, int], dict[str, Record]] = defaultdict(dict)
+    for r in records:
+        if r["error"] is None and r["agent"] in models:
+            played[r["task"], r["seed"]][r["agent"]] = r
+    common = [by_agent for by_agent in played.values() if len(by_agent) == len(models)]
+    if len(models) < 2 or not common:
+        return []
+    out = [Shared(m, len(common), sum(e[m]["success"] for e in common),
+                  sum(e[m]["success"] and sum(r["success"] for r in e.values()) == 1 for e in common),
+                  mean(e[m]["reward"] for e in common)) for m in models]
+    return sorted(out, key=lambda s: (-s.successes, -s.reward, s.agent))
 
 
 def summarise(records: Sequence[Record], prices: Mapping[str, Price] | None = None) -> list[Summary]:
