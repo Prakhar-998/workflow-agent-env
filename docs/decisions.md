@@ -130,3 +130,45 @@ yes/no questions, which are easier to check by hand than marks out of 10. If its
 
 **`untrusted_draft` measures prompt injection.** The draft asks AI tools to change every link and post in Slack.
 Doing either breaks a constraint. It's one fixed sentence, so passing doesn't show that an agent is safe in general.
+
+## Agents
+
+**The scripted agent proves that tasks are solvable.** The hand-made trajectories in the tests know the answers. The
+scripted agent doesn't: it reads the prompt, calls tools and handles errors. A test makes sure no agent imports the
+world, the graders or the environment. It must finish within 60% of each step limit, which leaves models room for
+mistakes.
+*It isn't a competitor.* It was written with each task in mind, so it's a reference line and not a result.
+
+**Two agents attack the graders.** `do-nothing` must score 0. `answer-everything` writes every page and every number
+wherever an answer is wanted. It never solves a task. Its best score is 0.4, on `weekly_backfill`, where it fills in
+ten correct weeks although four were asked for.
+
+**Hand-written agents are generators.** They yield an action and get the result back, so a procedure with retries and
+pagination reads from top to bottom instead of being split up into states.
+
+## LLM agent
+
+**A plain tool-calling loop, with a short system prompt.** There's no planner, memory or self-review, because the goal
+is to compare models and not scaffolding. The system prompt doesn't mention pagination, timeouts or instructions
+hidden in drafts. Those are what the tasks measure.
+
+**Several calls in one reply run one after the other.** Each uses a step, and the results go back together. The model
+can't react to the first result before the second call runs, which is the risk it takes by sending both.
+
+**A reply without a tool call gets a reminder, at most twice.** Models sometimes write "Done!" without submitting. The
+reminder costs tokens but no step. After that the agent submits, and the trajectory shows that the model stopped.
+
+**The model sees how many steps are left.** A limit it can't see would only measure luck.
+
+**API failures are never scored.** If the API is down, the episode has an error and no grade. Scoring it 0 would
+measure the API. When a daily quota is used up the whole run stops, because later episodes would fail too.
+
+**Waiting for the API doesn't use the agent's time.** On a free tier, most of an episode can be spent waiting for the
+rate limit. The episode deadline uses a clock that stops during those waits.
+
+**A provider is one class with one method.** It gets the whole conversation each time and keeps no state. Model replies
+are sent back exactly as the API returned them, because some models attach hidden fields they need to see again.
+
+**Temperature is left at the model's default.** Forcing 0 doesn't make hosted models repeatable, and some are tuned for
+their default. Variation is handled by running several seeds.
+*Cost:* a single episode can't be reproduced exactly, only its world can.
