@@ -12,6 +12,7 @@ Nobody can answer questions, so decide for yourself when something is unclear.
 Each tool call uses one step, and steps are limited. When the task is done, call submit."""
 NUDGE = "You didn't call a tool. Continue the task with a tool call, or call submit if it's done."
 MAX_NUDGES = 2
+STOPPED = "(the model stopped calling tools)"  # the summary of a submit that the model didn't ask for
 
 
 class LLMAgent:
@@ -44,7 +45,7 @@ class LLMAgent:
                 self._outputs = []
             reply = self._ask()
             if not reply.calls:
-                return Action("submit", {"summary": "(the model stopped calling tools)"}, note=self._note)
+                return Action("submit", {"summary": STOPPED}, note=self._note)
             self._waiting = list(reply.calls)
         # A reply can contain several calls. The environment runs one per step, in order.
         self._running = self._waiting.pop(0)

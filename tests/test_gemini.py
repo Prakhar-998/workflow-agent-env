@@ -81,6 +81,8 @@ def api_error(code, *details):
     (api_error(429, {"retryDelay": "34.5s"}), ProviderError, True, 34.5),
     (api_error(429, {"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}),
      QuotaExhausted, False, None),
+    (api_error(429, {"metadata": {"quota_limit_value": "0"}}), QuotaExhausted, False, None),
+    (api_error(429, {"metadata": {"quota_limit_value": "10"}}), ProviderError, True, None),
     (api_error(503), ProviderError, True, None),
     (api_error(400), ProviderError, False, None),
 ])
