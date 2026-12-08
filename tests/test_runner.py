@@ -8,7 +8,7 @@ from workflow_env.agents.providers import ModelReply, ProviderError, QuotaExhaus
 from workflow_env.agents.providers.fake import FakeProvider
 from workflow_env.env import WorkflowEnv
 from workflow_env.runner import load_records, replay, run_episode, run_many, summarise, to_record
-from workflow_env.runner.metrics import Price, wilson
+from workflow_env.runner.metrics import Price, compare_shared, wilson
 from workflow_env.runner.records import ReplayError
 from workflow_env.tasks import load_tasks
 
@@ -171,6 +171,19 @@ def test_summary_numbers():
     assert m.cost_usd == pytest.approx(0.003) and n.cost_usd is None
     assert m.by_tier == {1: 0.5, 2: 0.0} and m.by_task == {"a": 0.5, "b": 0.0}
     assert (n.agent, n.missing, n.judge_score) == ("n", 2, None)
+
+
+def test_models_are_compared_on_shared_episodes_only():
+    records = [fake_record("m"), fake_record("n", reward=0.5),
+               fake_record("m", seed=1), fake_record("n", seed=1),
+               fake_record("m", seed=2, reward=0.0), fake_record("n", seed=2, error="x", reward=None, success=None),
+               fake_record("m", seed=3),  # n never played this one
+               fake_record("scripted", model_calls=0)]
+    m, n = compare_shared(records)
+    assert (m.agent, m.episodes, m.successes, m.only_here, m.reward) == ("m", 2, 2, 1, 1.0)
+    assert (n.agent, n.episodes, n.successes, n.only_here, n.reward) == ("n", 2, 1, 0, 0.75)
+    assert compare_shared([fake_record("m"), fake_record("scripted", model_calls=0)]) == []
+    assert compare_shared([fake_record("m"), fake_record("n", seed=1)]) == []
 
 
 def test_hand_written_agents_cost_nothing():

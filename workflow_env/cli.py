@@ -16,7 +16,7 @@ from .agents.providers import Provider, ProviderError, Retrying, WorkClock
 from .env import WorkflowEnv
 from .report import render
 from .runner import LABELS, classify, load_records, replay, run_episode, run_many, summarise
-from .runner.metrics import Summary, load_prices
+from .runner.metrics import Summary, compare_shared, load_prices
 from .runner.records import Record, grade_fields
 from .runner.taxonomy import label_counts
 from .tasks import Task, load_tasks
@@ -135,6 +135,12 @@ def summary(args: argparse.Namespace) -> int:
         if s.missing or s.api_errors:
             print(f"\n{s.agent}: {s.missing} episodes missing, {s.api_errors} API errors "
                   f"({s.too_long} too long for the API plan). Compare with care.")
+    shared = compare_shared(records)
+    if shared:
+        print(f"\nOn the {shared[0].episodes} episodes that every model finished:")
+        for m in shared:
+            print(f"  {m.agent}: solved {m.successes}, {m.only_here} of them solved by no other model, "
+                  f"reward {m.reward:.2f}")
     for s in summaries:
         counts = label_counts([classify(r, tasks) for r in records if r["agent"] == s.agent])
         if any(counts.values()):

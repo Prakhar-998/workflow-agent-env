@@ -63,6 +63,13 @@ def test_too_long_episodes_are_shown():
     assert "1 too long for API" in page(record_of(model()), failed)
 
 
+def test_two_models_are_compared_on_the_same_episodes():
+    first, second = record_of(model()), {**record_of(model()), "agent": "<other>"}
+    html = page(first, second)
+    assert "Models on the same episodes" in html and "<td>0 of 1</td>" in html and "<other>" not in html
+    assert "Models on the same episodes" not in page(first)
+
+
 def test_missing_episodes_are_shown():
     others = [record_of(DoNothing(), seed=s) for s in (100, 101, 102)]
     assert "<small>2 missing</small>" in page(record_of(model()), *others)

@@ -254,8 +254,9 @@ settings, so this compares models as they come, not at their best.
 **Conversations that get too long are left out, not failed.** Groq's free plan accepts at most 8,000 tokens per minute,
 and a single larger request is always refused. That's a limit of the plan, not a mistake of the model. These episodes
 are saved, counted on the results page and not tried again.
-*The catch:* long episodes tend to be the hard ones, so leaving them out flatters the model. A fair
-comparison has to use only episodes that both models finished. The results page doesn't do that yet.
+*The catch:* long episodes tend to be the hard ones, so leaving them out flatters the model. So the
+results page also compares the models on only the episodes that all of them finished, and shows how many each one
+solved that no other did. That comparison is fair, but it still says little about very long episodes.
 
 **A broken tool call counts against the model.** Groq refuses to pass on a call it can't parse and returns an error. It
 looks like an API failure, but the model wrote it. The agent treats it as a reply without a tool call and gets the same
