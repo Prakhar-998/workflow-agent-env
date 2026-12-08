@@ -225,3 +225,20 @@ episodes need a person to read them.
 
 **The rules haven't been checked on real models yet.** The plan is to label a sample by hand and publish how often the
 rules are wrong.
+
+## Results page
+
+**One HTML file without scripts.** It can be hosted anywhere, opens from disk, and has nothing that can break later.
+
+**All text from records is escaped.** Models write part of that text. Without escaping, a model's output could run code
+in a reader's browser.
+
+**Failure examples are chosen by a rule:** the failed episode with the lowest seed, for each task and agent. Picking
+them by hand would let me choose the ones that suit a story.
+
+**The page warns about itself.** It says so when there are no model results, when development seeds are included, and
+when an agent has missing episodes.
+
+**Model runs can't be repeated exactly.** The seed fixes the data and the tool errors, but not the model. In a check,
+the same model took 13 steps on an episode and then 22 on the same one. That's why every run is saved, and why one
+episode proves little.
