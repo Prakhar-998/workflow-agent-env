@@ -6,8 +6,8 @@
 **An RL-style environment and eval harness for LLM agents doing multi-step content-ops work:** read search
 data, update a sheet, fix drafts in a CMS, post to Slack, and get graded on what actually changed.
 
-> **Status: in progress.** The environment, 15 tasks, graders and agents are done. The runner for many tasks, seeds
-> and models, and the results page, come next. No model results yet.
+> **Status: in progress.** Everything up to the summary tables works. The results page comes next. No model results
+> yet.
 
 ## How it works
 
@@ -44,12 +44,18 @@ observation, reward, done, info = env.step(Action("submit"))
 print(reward, [check.detail for check in info["grade"].subgoals])
 ```
 
-## Run an agent
+## Run agents
 
 ```bash
-python -m workflow_env decay_refresh_briefs --seed 1                     # scripted agent, no key needed
+# one episode, printed step by step (no key needed)
+python -m workflow_env play decay_refresh_briefs --seed 1
+
+# many episodes, saved as JSONL; run the same command again to continue after a stop
 export GEMINI_API_KEY=...
-python -m workflow_env decay_refresh_briefs --seed 1 --agent gemini:MODEL_NAME
+python -m workflow_env run --agents scripted gemini:MODEL_NAME --seeds 100-102 --out runs/first.jsonl
+
+# success rates, steps, tool errors, tokens, cost and failure reasons
+python -m workflow_env summary runs/first.jsonl
 ```
 
 | Agent | What it's for |

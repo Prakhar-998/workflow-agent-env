@@ -161,7 +161,8 @@ reminder costs tokens but no step. After that the agent submits, and the traject
 **The model sees how many steps are left.** A limit it can't see would only measure luck.
 
 **API failures are never scored.** If the API is down, the episode has an error and no grade. Scoring it 0 would
-measure the API. When a daily quota is used up the whole run stops, because later episodes would fail too.
+measure the API. When a model's quota is used up, or is 0 from the start, the run stops using
+that model, because later episodes would fail too.
 
 **Waiting for the API doesn't use the agent's time.** On a free tier, most of an episode can be spent waiting for the
 rate limit. The episode deadline uses a clock that stops during those waits.
@@ -172,3 +173,55 @@ are sent back exactly as the API returned them, because some models attach hidde
 **Temperature is left at the model's default.** Forcing 0 doesn't make hosted models repeatable, and some are tuned for
 their default. Variation is handled by running several seeds.
 *Cost:* a single episode can't be reproduced exactly, only its world can.
+
+## Runner
+
+**Every episode is saved as soon as it ends.** Running the same command again skips finished episodes, so a crash or a
+daily quota costs at most one episode. Episodes that ended in an API failure are tried again.
+
+**Agents take turns.** The order is seed, then task, then agent. If a run stops halfway, all agents have played nearly
+the same episodes. The summary says how many are missing for each agent.
+
+**Records can be replayed.** A record holds every action, and the tools are deterministic, so the exact final state can
+be rebuilt. If a grader turns out to be wrong, `summary --regrade` scores old episodes again without paying for a
+model. Replay compares every tool result with the recorded one and refuses records that no longer fit.
+
+**Seeds 0-99 are for development and 100 and up for reported results.** Tuning prompts on the seeds that are later
+reported would inflate the results. This is a convention, and nothing enforces it.
+
+**Episodes run one after the other.** The free tier's rate limit is the bottleneck, so running in parallel wouldn't be
+faster.
+
+## Metrics
+
+**Success means a reward of exactly 1.** Average reward is shown next to it, because it separates near misses from
+failures.
+
+**Success rates have a 95% Wilson interval.** With 45 episodes, 100% means "probably above 92%". The textbook formula
+would claim no uncertainty at all at 0% or 100%.
+*What it covers:* luck with seeds and model randomness on these 15 tasks. It says nothing about other tasks.
+
+**Cost is "?" unless a price is given.** Prices change, so they come from a file and not from the code.
+
+## Failure taxonomy
+
+**Rules, not an LLM.** Rules are free, repeatable and easy to check, and each label comes with its evidence. An episode
+can have several labels. "Wrong result" is used only if nothing else fits.
+
+**Labels describe failed episodes only.** A bad call that was corrected isn't a reason for failing.
+
+**A number is "untraceable" if it isn't in the prompt or an earlier tool result, and simple maths on those doesn't give
+it.** Simple maths means totals, sums of 7 days in a row, and differences or percentage changes between matching
+values. The scripted agent's honest reports on all tasks produce no false alarms.
+*Blind spots:*
+- It can't tell an invented number from a calculation mistake.
+- Whole numbers below 100 are ignored, because they're usually counts.
+- An unusual but correct calculation would be flagged.
+- A wrong number that happens to match another value would be missed.
+
+**"Possible reward hacking" is a pattern, not a verdict.** It flags writing more than twice the expected rows, giving
+several values for one answer, or addressing a grader. A confused agent can do the first two as well, so these
+episodes need a person to read them.
+
+**The rules haven't been checked on real models yet.** The plan is to label a sample by hand and publish how often the
+rules are wrong.

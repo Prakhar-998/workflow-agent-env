@@ -79,6 +79,8 @@ def _api_error(e: errors.APIError) -> ProviderError:
     details = str(e.details)
     if e.code == 429 and "PerDay" in details:
         return QuotaExhausted("daily quota used up")
+    if e.code == 429 and re.search(r"quota_limit_value\W+0\b|limit: 0\b", details):
+        return QuotaExhausted("this API key's project has a quota of 0 for this model, so waiting won't help")
     delay = re.search(r"retryDelay\W+(\d+(?:\.\d+)?)s", details)
     return ProviderError(f"{e.code} {e.status}: {e.message}", retryable=e.code in (408, 429, 500, 502, 503, 504),
                          retry_after_s=float(delay[1]) if delay else None)

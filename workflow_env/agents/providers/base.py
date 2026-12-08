@@ -61,7 +61,7 @@ class ProviderError(Exception):
 
 
 class QuotaExhausted(ProviderError):
-    """Nothing will work until the quota resets (for example tomorrow), so the whole run should stop."""
+    """Nothing will work until the quota resets or is raised, so there's no point in trying this model again now."""
 
 
 class WorkClock:

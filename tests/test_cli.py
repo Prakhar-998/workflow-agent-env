@@ -1,21 +1,45 @@
+import json
+
 import pytest
 
-from workflow_env import __main__ as cli
+from workflow_env import cli
 from workflow_env.agents import LLMAgent
-from workflow_env.agents.providers import ModelReply, ProviderError, ToolCall
+from workflow_env.agents.providers import ModelReply, ProviderError, QuotaExhausted, ToolCall
 from workflow_env.agents.providers.fake import FakeProvider
 
 
-def test_prints_a_scripted_episode(capsys):
-    assert cli.main(["flaky_watchlist", "--seed", "2"]) == 0
+def test_play_prints_a_scripted_episode(capsys):
+    assert cli.main(["play", "flaky_watchlist", "--seed", "2"]) == 0
     out = capsys.readouterr().out
     assert "reward 1.00 (submitted)" in out and "sheet.write" in out and "…" in out
 
 
-def test_unknown_agent_and_missing_key(capsys, monkeypatch):
+@pytest.mark.parametrize("replies, code, message", [
+    ([ModelReply("Thinking aloud", (ToolCall("submit", {}),))], 0, "Thinking aloud"),
+    ([ProviderError("boom")], 2, "not graded: boom"),
+    ([QuotaExhausted("tomorrow")], 2, "error: tomorrow"),
+])
+def test_play_prints_model_text_and_failures(capsys, monkeypatch, replies, code, message):
+    monkeypatch.setattr(cli, "make_agent", lambda *a: LLMAgent(FakeProvider(replies)))
+    assert cli.main(["play", "log_refresh"]) == code
+    assert message in capsys.readouterr().out
+
+
+def test_bad_input_gives_a_message_not_a_traceback(capsys, monkeypatch, tmp_path):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    for name, message in (("gpt", "unknown agent"), ("gemini:", "unknown agent"), ("gemini:x", "GEMINI_API_KEY")):
-        assert cli.main(["log_refresh", "--agent", name]) == 2
+    out = ["--out", str(tmp_path / "x.jsonl")]
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("")
+    for command, message in (
+            (["play", "log_refresh", "--agent", "gpt"], "unknown agent"),
+            (["play", "log_refresh", "--agent", "gemini:"], "unknown agent"),
+            (["play", "log_refresh", "--agent", "gemini:x"], "GEMINI_API_KEY"),
+            (["run", "--agents", "scripted", "--tasks", "nope", *out], "unknown tasks: nope"),
+            (["run", "--agents", "scripted", "--seeds", "5-1", *out], "bad seeds"),
+            (["run", "--agents", "scripted", "--seeds", "1,1", *out], "bad seeds"),
+            (["summary", str(tmp_path / "missing.jsonl")], "missing.jsonl"),
+            (["summary", str(empty)], "no graded episodes")):
+        assert cli.main(command) == 2
         assert message in capsys.readouterr().out
 
 
@@ -24,11 +48,34 @@ def test_gemini_agent_is_built_with_retries(monkeypatch):
     assert cli.make_agent("gemini:some-model", cli.WorkClock()).name == "some-model"
 
 
-@pytest.mark.parametrize("replies, code, message", [
-    ([ModelReply("Thinking aloud", (ToolCall("submit", {}),))], 0, "Thinking aloud"),
-    ([ProviderError("boom")], 2, "not graded: boom"),
-])
-def test_prints_model_text_and_failures(capsys, monkeypatch, replies, code, message):
-    monkeypatch.setattr(cli, "make_agent", lambda *a: LLMAgent(FakeProvider(replies)))
-    assert cli.main(["log_refresh"]) == code
-    assert message in capsys.readouterr().out
+def test_parse_seeds():
+    assert cli.parse_seeds("3") == [3] and cli.parse_seeds("1,5,100-102") == [1, 5, 100, 101, 102]
+
+
+def test_run_then_summary(capsys, tmp_path):
+    out, prices = tmp_path / "runs" / "a.jsonl", tmp_path / "prices.yaml"
+    prices.write_text("some-model: {input: 1, output: 2}")
+    command = ["run", "--agents", "scripted", "answer-everything", "--tiers", "1", "--seeds", "100", "--out", str(out)]
+    assert cli.main(command) == 0
+    assert "10 episodes finished" in capsys.readouterr().out
+    assert cli.main(command) == 0
+    assert "0 episodes finished, 10 already done" in capsys.readouterr().out
+    assert cli.main(["summary", str(out), "--regrade", "--prices", str(prices)]) == 0
+    text = capsys.readouterr().out
+    assert "0 rewards changed" in text and "| scripted | 100%" in text and "possible_reward_hacking" in text
+    assert "missing" not in text
+
+
+def test_run_reports_a_stopped_agent_and_summary_warns_about_gaps(capsys, monkeypatch, tmp_path):
+    out = tmp_path / "a.jsonl"
+    fake = LLMAgent(FakeProvider([ModelReply(calls=(ToolCall("submit", {}),)), ProviderError("boom"),
+                                  QuotaExhausted("tomorrow")]))
+    monkeypatch.setattr(cli, "make_agent", lambda name, *a: fake if name == "fake" else cli.HAND_WRITTEN[name]())
+    monkeypatch.setattr(cli, "make_provider", lambda *a: FakeProvider([]))
+    assert cli.main(["run", "--agents", "fake", "scripted", "--tasks", "log_refresh", "fix_one_link", "--judge", "x",
+                     "--seeds", "100-101", "--out", str(out)]) == 1
+    assert "fake stopped early: tomorrow" in capsys.readouterr().out
+    assert [json.loads(line)["agent"] for line in out.read_text().splitlines()].count("fake") == 2
+    assert cli.main(["summary", str(out)]) == 0
+    text = capsys.readouterr().out
+    assert "fake: 3 episodes missing, 1 API errors" in text and "| ? |" in text
