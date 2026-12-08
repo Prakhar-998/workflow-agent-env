@@ -56,7 +56,11 @@ def test_with_models_only_their_failures_are_explained():
 def test_the_example_is_the_failure_with_the_lowest_seed():
     html = page(record_of(model(), seed=102), record_of(model(), seed=101), record_of(ScriptedAgent(), seed=100))
     assert "fake, seed 101" in html and "fake, seed 102" not in html
-    assert "<small>2 missing</small>" in page(record_of(model()), *(record_of(DoNothing(), seed=s) for s in (100, 101, 102)))
+
+
+def test_missing_episodes_are_shown():
+    others = [record_of(DoNothing(), seed=s) for s in (100, 101, 102)]
+    assert "<small>2 missing</small>" in page(record_of(model()), *others)
 
 
 def test_development_seeds_are_marked():
