@@ -11,6 +11,7 @@ class Action:
     """One tool call. Anything is accepted here; mistakes come back to the agent as tool errors."""
     tool: str
     arguments: Any = field(default_factory=dict)
+    note: str = ""  # what the agent said along with the call; kept for analysis, ignored by the environment
 
 
 @dataclass(frozen=True)

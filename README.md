@@ -6,8 +6,8 @@
 **An RL-style environment and eval harness for LLM agents doing multi-step content-ops work:** read search
 data, update a sheet, fix drafts in a CMS, post to Slack, and get graded on what actually changed.
 
-> **Status: in progress.** The environment, 15 tasks and graders are done. Agents, the runner and the results
-> page come next.
+> **Status: in progress.** The environment, 15 tasks, graders and agents are done. The runner for many tasks, seeds
+> and models, and the results page, come next. No model results yet.
 
 ## How it works
 
@@ -44,6 +44,21 @@ observation, reward, done, info = env.step(Action("submit"))
 print(reward, [check.detail for check in info["grade"].subgoals])
 ```
 
+## Run an agent
+
+```bash
+python -m workflow_env decay_refresh_briefs --seed 1                     # scripted agent, no key needed
+export GEMINI_API_KEY=...
+python -m workflow_env decay_refresh_briefs --seed 1 --agent gemini:MODEL_NAME
+```
+
+| Agent | What it's for |
+|---|---|
+| `scripted` | A hand-written solution per task, using only the prompt and the tools. Shows that every task can be solved. |
+| `do-nothing` | Submits at once. Must score 0. |
+| `answer-everything` | Writes every possible answer. Shows that spraying answers doesn't pay. |
+| `gemini:<model>` | A tool-calling loop around any Gemini model. Other providers need one class with one method. |
+
 ## Tasks
 
 | Tier | Task | What makes it hard |
@@ -68,7 +83,7 @@ print(reward, [check.detail for check in info["grade"].subgoals])
 
 ```bash
 git clone https://github.com/Prakhar-998/workflow-agent-env.git && cd workflow-agent-env
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # or ".[gemini]" to only run agents
 .venv/bin/python -m pytest -q --cov=workflow_env --cov-branch
 ```
 
