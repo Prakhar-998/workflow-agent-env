@@ -50,6 +50,8 @@ def test_a_tie_at_the_cut_is_refused():
     with pytest.raises(truth.AmbiguousTruth, match="tie"):
         truth.decaying_pages(w, 1)
     assert len(truth.decaying_pages(w, 2)) == 2
+    with pytest.raises(truth.AmbiguousTruth, match="single best"):
+        truth.top_page(world([*page("a", 1, 5), *page("b", 1, 5)]), truth.Period(NOW, NOW))
 
 
 def test_top_lost_query_ignores_withheld_queries():

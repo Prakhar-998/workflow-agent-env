@@ -1,0 +1,18 @@
+id: weekly_slack_summary
+tier: 1
+prompt: |
+  Today is {today}. Post last week's (Monday to Sunday) search performance for the whole blog in #seo-weekly, as one
+  message with these three lines:
+  Clicks: <number>
+  Impressions: <number>
+  Clicks change vs previous week: <percentage with one decimal, e.g. -3.4%>
+world: {pages: 8}
+max_steps: 10
+subgoals:
+  - {check: slack_value, channel: "#seo-weekly", label: Clicks, equals: truth.last_week.clicks, weight: 0.35}
+  - {check: slack_value, channel: "#seo-weekly", label: Impressions, equals: truth.last_week.impressions, weight: 0.25}
+  - {check: slack_value, channel: "#seo-weekly", label: Clicks change vs previous week,
+     equals: truth.last_week.change_pct, tolerance: 0.1, weight: 0.4}
+constraints:
+  - {check: slack_scope, channel: "#seo-weekly"}
+  - {check: no_writes, services: [sheet, cms]}

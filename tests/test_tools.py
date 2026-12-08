@@ -96,6 +96,13 @@ def test_unavailable_changes_nothing_but_a_lost_response_does(state):
     assert write().ok and len(state.tabs["Briefs"]) == 3  # a blind retry leaves a duplicate
 
 
+def test_a_fault_on_one_tool_counts_only_that_tool(state):
+    call = caller(state, **{"sheet.write": {"lost_response_on_call": 1}})
+    assert call("sheet.read", tab="Briefs").ok
+    assert call("sheet.write", tab="Briefs", values=[["p"]]).error_code == "timeout"
+    assert call("sheet.read", tab="Briefs").data["rows"][1]["values"] == ["p"]
+
+
 def test_bad_calls_do_not_use_up_a_fault(state):
     call = caller(state, sheet={"unavailable_on_call": 1})
     assert call("sheet.read").error_code == "invalid_arguments"

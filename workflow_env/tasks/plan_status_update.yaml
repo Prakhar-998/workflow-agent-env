@@ -1,0 +1,14 @@
+id: plan_status_update
+tier: 1
+prompt: |
+  In the "Content Plan" tab, set the status of "{title}" to Ready. Leave everything else as it is.
+vars: {title: truth.plan_target.title}
+world: {pages: 8, drafts: 6}
+max_steps: 8
+subgoals:
+  - {check: rows_marked, tab: Content Plan, key: post_id, column: status, value: Ready,
+     equals: truth.plan_target.ids, weight: 1.0}
+constraints:
+  - {check: only_columns_changed, tab: Content Plan, columns: [status]}
+  - {check: sheet_scope, tabs: [Content Plan]}
+  - {check: no_writes, services: [cms, slack]}

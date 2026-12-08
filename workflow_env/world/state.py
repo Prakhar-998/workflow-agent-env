@@ -38,5 +38,9 @@ class EpisodeState:
         return cls(world=world, posts={p.id: p for p in world.posts},
                    tabs={name: [list(row) for row in rows] for name, rows in world.tabs.items()})
 
+    def world_post(self, post_id: int) -> Post:
+        """The post as it was at the start."""
+        return next(p for p in self.world.posts if p.id == post_id)
+
     def record(self, service: str, target: str, before: Any, after: Any) -> None:
         self.writes.append(WriteEvent(self.clock_s, service, target, before, after))

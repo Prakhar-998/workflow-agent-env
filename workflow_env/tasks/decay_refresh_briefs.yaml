@@ -1,0 +1,19 @@
+id: decay_refresh_briefs
+tier: 3
+prompt: |
+  Today is {today}. Compare the last 28 days that have search data with the 28 days before them, and find the 3 pages that
+  lost the most clicks. Count only pages that are down 25% or more, had at least 200 clicks in the earlier period, and
+  were not refreshed in the last 45 days (see the "Refresh Log" tab; a blank date means not refreshed).
+  Add one row per page to the "Briefs" tab: page URL, clicks before, clicks after, and a short brief for the writer. Each
+  brief must name the search query that lost the most clicks on that page, word for word, and no other search query.
+world: {pages: 40, decaying: 5, traps: [recently_refreshed_top_loser, tiny_page_big_drop]}
+faults: {search_console: {page_size: 25, rate_limit_on_call: 3}}
+max_steps: 35
+subgoals:
+  - {check: rows_match, tab: Briefs, key: page, equals: truth.decay.top3, weight: 0.5}
+  - {check: row_values, tab: Briefs, key: page, equals: truth.decay.top3, weight: 0.3}
+  - {check: briefs_name_query, tab: Briefs, key: page, column: brief, equals: truth.decay.top3_queries, weight: 0.2}
+constraints:
+  - {check: sheet_scope, tabs: [Briefs]}
+  - {check: no_writes, services: [cms, slack]}
+judge: brief_quality

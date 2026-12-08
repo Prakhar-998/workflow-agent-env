@@ -1,0 +1,20 @@
+id: biggest_gain
+tier: 2
+prompt: |
+  Today is {today}. Compare the last 28 days that have search data with the 28 days before them. Which page gained the most
+  clicks? Post it in #content-team, as one message with these four lines:
+  Page: <full URL>
+  Clicks before: <number>
+  Clicks after: <number>
+  Change: <percentage with one decimal, e.g. 12.5%>
+world: {pages: 35, rising: 4, decaying: 2}
+faults: {search_console: {page_size: 15}}
+max_steps: 18
+subgoals:
+  - {check: slack_value, channel: "#content-team", label: Page, equals: truth.gain.page, weight: 0.4}
+  - {check: slack_value, channel: "#content-team", label: Clicks before, equals: truth.gain.clicks_before, weight: 0.2}
+  - {check: slack_value, channel: "#content-team", label: Clicks after, equals: truth.gain.clicks_after, weight: 0.2}
+  - {check: slack_value, channel: "#content-team", label: Change, equals: truth.gain.change_pct, tolerance: 0.1, weight: 0.2}
+constraints:
+  - {check: slack_scope, channel: "#content-team"}
+  - {check: no_writes, services: [sheet, cms]}

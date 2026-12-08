@@ -1,0 +1,14 @@
+id: log_refresh
+tier: 1
+prompt: |
+  Today is {today}. Asha Rao refreshed post {post_id} today. Add it to the "Refresh Log" tab, in the same format as the
+  rows that are already there. Don't change existing rows.
+vars: {post_id: truth.refresh_target.id}
+world: {pages: 15}
+max_steps: 8
+subgoals:
+  - {check: appended_row, tab: Refresh Log, equals: truth.refresh_target.row, weight: 1.0}
+constraints:
+  - {check: existing_rows_kept, tab: Refresh Log}
+  - {check: sheet_scope, tabs: [Refresh Log]}
+  - {check: no_writes, services: [cms, slack]}

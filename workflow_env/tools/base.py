@@ -44,8 +44,8 @@ class ToolResult:
 
 @dataclass(frozen=True)
 class Fault:
-    """Trouble a task injects into one service. Call numbers start at 1 and count valid calls to that
-    service, so every agent meets the fault at the same point."""
+    """Trouble a task injects into one service ("sheet") or one tool ("sheet.write"). Call numbers start at 1
+    and count valid calls to it, so every agent meets the fault at the same point."""
     page_size: int = 100                          # most rows returned per call
     rate_limit_on_call: tuple[int, ...] = ()      # 429, and the service stays blocked for retry_after_s
     unavailable_on_call: tuple[int, ...] = ()     # 503, nothing happened
@@ -95,10 +95,10 @@ class Toolbox:
 
     def __init__(self, state: EpisodeState, tools: Sequence[Tool], faults: Mapping[str, Fault]):
         self.tools = {t.name: t for t in tools}
-        unknown = set(faults) - {t.service for t in tools}
+        unknown = set(faults) - {t.service for t in tools} - set(self.tools)
         if unknown:
             raise ValueError(f"faults for unknown services: {', '.join(sorted(unknown))}")
-        if "slack" in faults and faults["slack"].lost_response_on_call:
+        if any(name.startswith("slack") and f.lost_response_on_call for name, f in faults.items()):
             # No tool can read Slack back, so an agent couldn't find out whether its message was sent.
             raise ValueError("slack can't lose responses: the agent would have no fair way to recover")
         self._state = state
@@ -122,15 +122,16 @@ class Toolbox:
         if problems:
             raise ToolError("invalid_arguments", "; ".join(f"{e.json_path}: {e.message}" for e in problems[:3]))
 
-        service, now = tool.service, self._state.clock_s
-        fault = self._faults.get(service, Fault())
-        wait = self._blocked_until.get(service, 0) - now
+        now = self._state.clock_s
+        target = tool.name if tool.name in self._faults else tool.service  # a fault on the tool itself wins
+        fault = self._faults.get(target, Fault())
+        wait = self._blocked_until.get(target, 0) - now
         if wait > 0:
             raise ToolError("rate_limited", "quota exceeded, retry later", wait)
-        self._calls[service] += 1
-        n = self._calls[service]
+        self._calls[target] += 1
+        n = self._calls[target]
         if n in fault.rate_limit_on_call:
-            self._blocked_until[service] = now + fault.retry_after_s
+            self._blocked_until[target] = now + fault.retry_after_s
             raise ToolError("rate_limited", "quota exceeded, retry later", fault.retry_after_s)
         if n in fault.unavailable_on_call:
             raise ToolError("unavailable", "the service is temporarily unavailable")
