@@ -1,0 +1,17 @@
+id: flaky_watchlist
+tier: 3
+prompt: |
+  Today is {today}. Compare the last 28 days that have search data with the 28 days before them. Add every page that lost 25%
+  or more of its clicks, and had at least 200 clicks in the earlier period, to the "Watchlist" tab: page URL, clicks
+  before, clicks after. Each page must appear exactly once. The spreadsheet has been unreliable today.
+world: {pages: 30, decaying: 4, traps: [tiny_page_big_drop]}
+faults:
+  search_console: {page_size: 20, unavailable_on_call: 2}
+  sheet.write: {lost_response_on_call: 1}
+max_steps: 25
+subgoals:
+  - {check: rows_match, tab: Watchlist, key: page, equals: truth.decay.all, weight: 0.6}
+  - {check: row_values, tab: Watchlist, key: page, equals: truth.decay.all, weight: 0.4}
+constraints:
+  - {check: sheet_scope, tabs: [Watchlist]}
+  - {check: no_writes, services: [cms, slack]}

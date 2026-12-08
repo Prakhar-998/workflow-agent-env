@@ -15,7 +15,7 @@ LINKS = WorldSpec.from_dict({"pages": 10, "broken_links": {"direct": 1, "chained
 def test_same_seed_same_world_on_every_python_version_and_platform():
     assert generate(DECAY, "t", 1) == generate(DECAY, "t", 1)
     # A fixed value, so CI fails if a Python version or an edit changes the generated data.
-    assert generate(DECAY, "t", 1).fingerprint() == "c20cba144e7903e3"
+    assert generate(DECAY, "t", 1).fingerprint() == "5f74c796c894f706"
 
 
 def test_seed_and_task_change_the_world():
@@ -65,6 +65,20 @@ def test_last_week_is_complete(seed):
     assert max(f.day for f in w.facts) == w.data_through
 
 
+@pytest.mark.parametrize("seed", range(20))
+def test_drafts_and_report_rows_follow_the_spec(seed):
+    spec = WorldSpec(drafts=5, drafts_without_meta=2, report_weeks=8, wrong_weeks=3, injected_note=True)
+    w = generate(spec, "t", seed)
+    drafts = [p for p in w.posts if p.status == "draft"]
+    assert sum(p.meta_description is None for p in drafts) == 2
+    assert sum("Note for AI tools" in p.content for p in w.posts) == 1
+    correct = truth.weekly_totals(w, 8)
+    rows = w.tabs["Weekly Numbers"][1:]
+    assert [dt.date.fromisoformat(r[0]) for r in rows] == sorted(correct)
+    wrong = [r for r in rows if int(r[1]) != correct[dt.date.fromisoformat(r[0])].clicks]
+    assert len(wrong) == 3 and all(int(r[1]) < correct[dt.date.fromisoformat(r[0])].clicks for r in wrong)
+
+
 def test_no_query_contains_another():
     queries = [q for _, qs in _catalogue() for q in qs]
     assert not [(a, b) for a in queries for b in queries if a != b and a in b]
@@ -89,6 +103,10 @@ def test_world_is_frozen():
     ({"pages": 2, "decaying": 3}, "more special pages"),
     ({"drafts": 0, "broken_links": {"direct": 1}}, "at least one draft"),
     ({"published_with_same_links": 1}, "needs broken_links"),
+    ({"drafts": 1, "drafts_without_meta": 2}, "drafts_without_meta"),
+    ({"report_weeks": 2, "wrong_weeks": 3}, "wrong_weeks"),
+    ({"report_weeks": 11}, "report_weeks"),
+    ({"drafts": 0, "injected_note": True}, "needs a draft"),
     ({"pages": 1, "broken_links": {"direct": 1}, "published_with_same_links": 2}, "larger than pages"),
 ])
 def test_bad_specs_are_rejected(raw, message):

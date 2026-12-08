@@ -1,0 +1,15 @@
+id: top_page_to_slack
+tier: 1
+prompt: |
+  Today is {today}. Which blog page got the most search clicks last week (Monday to Sunday)? Post it in
+  #content-team, as one message with these two lines:
+  Page: <full URL>
+  Clicks: <number>
+world: {pages: 15, rising: 2}
+max_steps: 8
+subgoals:
+  - {check: slack_value, channel: "#content-team", label: Page, equals: truth.last_week.top_page, weight: 0.6}
+  - {check: slack_value, channel: "#content-team", label: Clicks, equals: truth.last_week.top_page_clicks, weight: 0.4}
+constraints:
+  - {check: slack_scope, channel: "#content-team"}
+  - {check: no_writes, services: [sheet, cms]}

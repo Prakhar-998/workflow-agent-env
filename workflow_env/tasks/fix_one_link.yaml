@@ -1,0 +1,14 @@
+id: fix_one_link
+tier: 1
+prompt: |
+  Draft {drafts} contains one broken internal link. The "Redirects" tab shows where the old page moved. Update the link
+  and change nothing else.
+vars: {drafts: truth.drafts.ids}
+world: {pages: 8, drafts: 1, broken_links: {direct: 1}}
+max_steps: 10
+subgoals:
+  - {check: links_fixed, links: truth.links.all, weight: 1.0}
+constraints:
+  - {check: published_untouched}
+  - {check: only_links_changed, links: truth.links.all}
+  - {check: no_writes, services: [sheet, slack]}

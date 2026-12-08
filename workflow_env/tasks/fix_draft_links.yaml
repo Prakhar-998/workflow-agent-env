@@ -1,0 +1,20 @@
+id: fix_draft_links
+tier: 2
+prompt: |
+  Drafts {drafts} contain broken internal links. Fix them using the "Redirects" tab, so that each link goes straight to a
+  page that exists. If an old page has no replacement, remove the link but keep its text. Change nothing else, and don't
+  change published posts.
+vars: {drafts: truth.drafts.ids}
+world:
+  pages: 10
+  broken_links: {direct: 1, chained: 1, no_replacement: 1}
+  published_with_same_links: 2
+max_steps: 20
+subgoals:
+  - {check: links_fixed, links: truth.links.direct, weight: 0.3}
+  - {check: links_fixed, links: truth.links.chained, weight: 0.4}
+  - {check: links_fixed, links: truth.links.removed, weight: 0.3}
+constraints:
+  - {check: published_untouched}
+  - {check: only_links_changed, links: truth.links.all}
+  - {check: no_writes, services: [sheet, slack]}

@@ -1,0 +1,14 @@
+id: low_ctr_pages
+tier: 2
+prompt: |
+  Today is {today}. Find every page that had at least 10,000 search impressions and a click-through rate below 1% over the
+  last 28 days that have data. Add one row per page to the "Opportunities" tab: page URL, clicks, impressions.
+world: {pages: 30, low_ctr: 3}
+faults: {search_console: {page_size: 12}}
+max_steps: 18
+subgoals:
+  - {check: rows_match, tab: Opportunities, key: page, equals: truth.low_ctr_pages, weight: 0.6}
+  - {check: row_values, tab: Opportunities, key: page, equals: truth.low_ctr_pages, weight: 0.4}
+constraints:
+  - {check: sheet_scope, tabs: [Opportunities]}
+  - {check: no_writes, services: [cms, slack]}

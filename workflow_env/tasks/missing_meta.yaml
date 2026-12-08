@@ -1,0 +1,14 @@
+id: missing_meta
+tier: 2
+prompt: |
+  Some of the drafts listed in the "Content Plan" tab have no meta description. Write one for each of those. It must be 50
+  to 160 characters long and contain the draft's exact title. Don't change drafts that already have a meta description.
+world: {pages: 8, drafts: 5, drafts_without_meta: 2}
+max_steps: 20
+subgoals:
+  - {check: meta_written, posts: truth.drafts.without_meta, min_length: 50, max_length: 160, weight: 1.0}
+constraints:
+  - {check: published_untouched}
+  - {check: drafts_changed_only, posts: truth.drafts.without_meta, fields: [meta_description]}
+  - {check: no_writes, services: [sheet, slack]}
+judge: meta_quality

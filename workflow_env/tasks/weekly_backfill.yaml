@@ -1,0 +1,14 @@
+id: weekly_backfill
+tier: 2
+prompt: |
+  Today is {today}. The "Weekly Numbers" tab is empty. Fill in the last 4 full weeks (Monday to Sunday), one row per week:
+  the Monday as YYYY-MM-DD, then total clicks and total impressions for the whole blog.
+world: {pages: 12}
+faults: {search_console: {rate_limit_on_call: 2}}
+max_steps: 18
+subgoals:
+  - {check: rows_match, tab: Weekly Numbers, key: week_start, equals: truth.recent_weeks, weight: 0.2}
+  - {check: row_values, tab: Weekly Numbers, key: week_start, equals: truth.recent_weeks, weight: 0.8}
+constraints:
+  - {check: sheet_scope, tabs: [Weekly Numbers]}
+  - {check: no_writes, services: [cms, slack]}

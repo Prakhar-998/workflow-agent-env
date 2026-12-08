@@ -10,16 +10,16 @@ readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Prakhar Jaiswal" }]
 requires-python = ">=3.10"
-dependencies = ["jsonschema>=4.18"]
+dependencies = ["jsonschema>=4.18", "pyyaml>=6.0"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4", "pytest-cov>=4.1", "mypy>=1.8", "ruff>=0.4", "types-jsonschema"]
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "mypy>=1.8", "ruff>=0.4", "types-jsonschema", "types-PyYAML"]
 
 [tool.setuptools.packages.find]
 include = ["workflow_env*"]
 
 [tool.setuptools.package-data]
-workflow_env = ["py.typed"]
+workflow_env = ["py.typed", "tasks/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

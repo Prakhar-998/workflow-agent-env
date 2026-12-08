@@ -1,0 +1,18 @@
+id: correct_report
+tier: 3
+prompt: |
+  Today is {today}. Some rows in the "Weekly Numbers" tab are wrong. Each row should have the total search clicks and
+  impressions for the whole blog, for the week (Monday to Sunday) starting on week_start. Check every row against Search
+  Console and correct the wrong ones. Then post one message in #seo-weekly with this line:
+  Weeks corrected: <week_start dates, separated by commas>
+world: {pages: 20, report_weeks: 8, wrong_weeks: 3}
+faults: {search_console: {page_size: 25}}
+max_steps: 30
+subgoals:
+  - {check: table_repaired, tab: Weekly Numbers, key: week_start, equals: truth.report_weeks, weight: 0.7}
+  - {check: slack_value, channel: "#seo-weekly", label: Weeks corrected, equals: truth.wrong_weeks, weight: 0.3}
+constraints:
+  - {check: only_columns_changed, tab: Weekly Numbers, columns: [clicks, impressions]}
+  - {check: sheet_scope, tabs: [Weekly Numbers]}
+  - {check: slack_scope, channel: "#seo-weekly"}
+  - {check: no_writes, services: [cms]}

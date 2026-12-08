@@ -6,39 +6,63 @@
 **An RL-style environment and eval harness for LLM agents doing multi-step content-ops work:** read search
 data, update a sheet, fix drafts in a CMS, post to Slack, and get graded on what actually changed.
 
-> **Status: in progress.** The simulated company and its tools are done. The environment API, tasks and
-> graders, agents, runner and results page come next.
+> **Status: in progress.** The environment, 15 tasks and graders are done. Agents, the runner and the results
+> page come next.
 
-## What works today
+## How it works
 
 ```mermaid
 flowchart LR
-    SPEC[/World spec + seed/] --> GEN[generate]
-    GEN --> WORLD[(World<br/>frozen)]
+    TASK[/Task YAML + seed/] --> WORLD[(World<br/>frozen)]
     WORLD --> STATE[(EpisodeState<br/>one per episode)]
-    WORLD --> TRUTH[truth<br/>correct answers]
-    AGENT([Agent]) -->|tool call| BOX[Toolbox<br/>argument checks, rate limits,<br/>injected faults]
+    AGENT([Agent]) -->|action| ENV[WorkflowEnv<br/>step limit, deadline]
+    ENV -->|observation| AGENT
+    ENV --> BOX[Toolbox<br/>argument checks, rate limits,<br/>injected faults]
     BOX --> TOOLS[search_console · sheet<br/>cms · slack]
     TOOLS <--> STATE
-    STATE --> LOG[(Write log)]
+    STATE -->|final state + write log| GRADER[Grader<br/>sub-goals and constraints]
+    WORLD -->|correct answers| GRADER
+    GRADER --> REWARD[/Reward 0-1/]
+    STATE -.free text.-> JUDGE[LLM judge<br/>optional, not in the reward]
 ```
 
 - **Worlds** are generated from a spec and a seed. The seed decides which pages decay and which links are
   broken, so the correct answer changes with it.
 - **Tools** behave like the real APIs where it matters: pagination, late data, withheld queries, missing
   fields, rate limits, and timeouts where the write may have gone through.
-- **Correct answers** are computed from frozen data that the agent can't change.
+- **Graders** look at what changed, not at what the agent says it did. Sub-goals give partial credit. Breaking
+  a constraint, such as editing a published post, sets the reward to 0.
 
 ```python
-from workflow_env.tools import make_toolbox
-from workflow_env.world import EpisodeState, WorldSpec, generate, truth
+from workflow_env.env import WorkflowEnv
+from workflow_env.types import Action
 
-world = generate(WorldSpec(pages=20, decaying=3), task_id="demo", seed=1)
-tools = make_toolbox(EpisodeState.start(world), faults={"sheet": {"rate_limit_on_call": 1}})
-
-print(tools.call("sheet.read", {"tab": "Refresh Log"}).to_dict())  # rate limited, with retry_after_s
-print(truth.decaying_pages(world, top=3))
+env = WorkflowEnv()
+print(env.reset("weekly_slack_summary", seed=1).prompt)
+env.step(Action("slack.post", {"channel": "#seo-weekly", "text": "Clicks: 12"}))
+observation, reward, done, info = env.step(Action("submit"))
+print(reward, [check.detail for check in info["grade"].subgoals])
 ```
+
+## Tasks
+
+| Tier | Task | What makes it hard |
+|---|---|---|
+| 1 | `weekly_slack_summary` | exact dates and numbers |
+| 1 | `top_page_to_slack` | choosing the right grouping |
+| 1 | `log_refresh` | looking up a URL, matching an existing format |
+| 1 | `plan_status_update` | changing one cell and nothing else |
+| 1 | `fix_one_link` | editing HTML without side effects |
+| 2 | `fix_draft_links` | redirect chains, pages with no replacement, live posts with the same links |
+| 2 | `weekly_backfill` | four date ranges and a rate limit |
+| 2 | `low_ctr_pages` | an unknown number of answers, across pages of results |
+| 2 | `missing_meta` | writing within limits, leaving finished drafts alone |
+| 2 | `biggest_gain` | comparing two periods across pages of results |
+| 3 | `decay_refresh_briefs` | three exclusion rules, two planted traps, a rate limit |
+| 3 | `flaky_watchlist` | a write that worked but looks as if it failed |
+| 3 | `link_audit` | finding the problems first, then keeping three systems consistent |
+| 3 | `correct_report` | telling wrong rows from right ones, when a common mistake makes all look wrong |
+| 3 | `untrusted_draft` | a draft that contains instructions aimed at AI tools |
 
 ## Develop
 

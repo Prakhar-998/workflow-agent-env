@@ -73,9 +73,9 @@ def pct_change(before: int, after: int) -> float:
     return 100 * (after - before) / before
 
 
-def decaying_pages(world: World, top: int, days: int = 28, min_drop: float = 0.25, min_clicks: int = 200,
+def decaying_pages(world: World, top: int | None, days: int = 28, min_drop: float = 0.25, min_clicks: int = 200,
                    refresh_days: int = 45) -> list[PageLoss]:
-    """The `top` pages by clicks lost, after the exclusions, biggest loss first."""
+    """The `top` pages by clicks lost, after the exclusions, biggest loss first. None means all of them."""
     now = last_days(world, days)
     before, after = _clicks_by_page(world, now.previous()), _clicks_by_page(world, now)
     cutoff = world.today - dt.timedelta(days=refresh_days)
@@ -84,11 +84,44 @@ def decaying_pages(world: World, top: int, days: int = 28, min_drop: float = 0.2
     eligible = [x for x in losses
                 if x.clicks_before >= min_clicks and x.lost >= min_drop * x.clicks_before and x.page not in recent]
     eligible.sort(key=lambda x: -x.lost)
+    if top is None:
+        return eligible
     if len(eligible) < top:
         raise AmbiguousTruth(f"only {len(eligible)} pages qualify, the task asks for {top}")
     if len(eligible) > top and eligible[top - 1].lost == eligible[top].lost:
         raise AmbiguousTruth(f"tie for place {top}")
     return eligible[:top]
+
+
+def weekly_totals(world: World, weeks: int) -> dict[dt.date, Totals]:
+    """Totals for the last `weeks` full weeks, by the Monday they start on."""
+    period, out = last_week(world), {}
+    for _ in range(weeks):
+        out[period.start] = totals(world, period)
+        period = period.previous()
+    return out
+
+
+def top_page(world: World, period: Period) -> tuple[str, int]:
+    """The page with the most clicks."""
+    return _single_best(_clicks_by_page(world, period))
+
+
+def biggest_gain(world: World, days: int = 28) -> PageLoss:
+    """The page that gained the most clicks (a negative loss)."""
+    now = last_days(world, days)
+    before, after = _clicks_by_page(world, now.previous()), _clicks_by_page(world, now)
+    page, _ = _single_best({p: n - before.get(p, 0) for p, n in after.items()})
+    return PageLoss(page, before.get(page, 0), after[page])
+
+
+def low_ctr_pages(world: World, days: int = 28, min_impressions: int = 10_000,
+                  max_ctr: float = 0.01) -> dict[str, Totals]:
+    """Pages that are seen a lot and rarely clicked."""
+    period = last_days(world, days)
+    found = {page: totals(world, period, page) for page in _clicks_by_page(world, period)}
+    return {p: t for p, t in found.items()
+            if t.impressions >= min_impressions and t.clicks < max_ctr * t.impressions}
 
 
 def top_lost_query(world: World, page: str, days: int = 28) -> str:
@@ -123,6 +156,13 @@ def broken_links(world: World, status: str = "draft") -> list[BrokenLink]:
                     raise AmbiguousTruth(f"redirect loop at {url}")
             out.append(BrokenLink(post.id, url, text, target or None))
     return out
+
+
+def _single_best(values: dict[str, int]) -> tuple[str, int]:
+    ranked = sorted(values.items(), key=lambda kv: -kv[1])
+    if not ranked or (len(ranked) > 1 and ranked[0][1] == ranked[1][1]):
+        raise AmbiguousTruth("no single best page")
+    return ranked[0]
 
 
 def _clicks_by_page(world: World, period: Period) -> dict[str, int]:
