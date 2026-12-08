@@ -113,6 +113,9 @@ worth risking. The sub-goal score is kept next to the reward, so "solved it, but
 
 **Answering everything doesn't pay.** Listing all 30 pages includes the right ones, so scores are divided by the
 number of rows written. Giving two values for one number scores 0. Naming every query in a brief scores 0 for it.
+A page's title is also one of its queries, so "Update the System Design tutorial" counts as naming the page, and only
+the lower-case form counts as a query. I added this after reading the first Gemini episodes, where a correct brief was
+marked wrong. A title in lower case can still be misread.
 
 **Published posts are checked in the write log, drafts and sheets in the final state.** A live post must never
 change, even briefly. In a draft or a sheet, making a mistake and repairing it is fine. Clearing a row counts as
