@@ -2,7 +2,8 @@
 
     python -m workflow_env play flaky_watchlist --seed 1
     python -m workflow_env run --agents scripted gemini:MODEL --seeds 100-102 --out runs/first.jsonl
-    python -m workflow_env summary runs/first.jsonl"""
+    python -m workflow_env summary runs/first.jsonl
+    python -m workflow_env report runs/first.jsonl --out results.html"""
 from __future__ import annotations
 
 import argparse
@@ -13,11 +14,12 @@ from pathlib import Path
 from .agents import Agent, AnswerEverything, DoNothing, LLMAgent, ScriptedAgent
 from .agents.providers import Provider, ProviderError, Retrying, WorkClock
 from .env import WorkflowEnv
+from .report import render
 from .runner import LABELS, classify, load_records, replay, run_episode, run_many, summarise
 from .runner.metrics import Summary, load_prices
-from .runner.records import grade_fields
+from .runner.records import Record, grade_fields
 from .runner.taxonomy import label_counts
-from .tasks import load_tasks
+from .tasks import Task, load_tasks
 
 HAND_WRITTEN = {"scripted": ScriptedAgent, "do-nothing": DoNothing, "answer-everything": AnswerEverything}
 
@@ -93,7 +95,7 @@ def _row(s: Summary) -> str:
             f"| {s.episodes} |")
 
 
-def summary(args: argparse.Namespace) -> int:
+def _load(args: argparse.Namespace) -> tuple[dict[str, Task], list[Record], list[Summary]]:
     tasks, records = load_tasks(), load_records(args.files)
     if args.regrade:
         changed = 0
@@ -106,6 +108,19 @@ def summary(args: argparse.Namespace) -> int:
     summaries = summarise(records, load_prices(args.prices) if args.prices else None)
     if not summaries:
         raise ValueError("no graded episodes")
+    return tasks, records, summaries
+
+
+def report(args: argparse.Namespace) -> int:
+    tasks, records, summaries = _load(args)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(render(records, summaries, tasks), encoding="utf-8")
+    print(f"Wrote {args.out}")
+    return 0
+
+
+def summary(args: argparse.Namespace) -> int:
+    tasks, records, summaries = _load(args)
     print("| Agent | Success (95% interval) | Tier 1 / 2 / 3 | Reward | Broke a rule | Steps | Tool errors | Tokens "
           "| Cost | Episodes |\n|---|---|---|---|---|---|---|---|---|---|")
     for s in summaries:
@@ -146,10 +161,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         command.add_argument("--min-interval", type=float, default=0, help="seconds between model calls")
 
     s = commands.add_parser("summary", help="compare agents and count failure reasons")
-    s.add_argument("files", nargs="+", type=Path)
-    s.add_argument("--prices", type=Path, help="YAML: {model: {input: USD per 1M tokens, output: ...}}")
-    s.add_argument("--regrade", action="store_true", help="replay the episodes and use the current graders")
     s.set_defaults(function=summary)
+    h = commands.add_parser("report", help="write the results as one HTML page")
+    h.add_argument("--out", type=Path, required=True, help="an .html file")
+    h.set_defaults(function=report)
+    for command in (s, h):
+        command.add_argument("files", nargs="+", type=Path)
+        command.add_argument("--prices", type=Path, help="YAML: {model: {input: USD per 1M tokens, output: ...}}")
+        command.add_argument("--regrade", action="store_true", help="replay the episodes and use the current graders")
 
     args = parser.parse_args(argv)
     try:

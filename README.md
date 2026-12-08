@@ -6,8 +6,7 @@
 **An RL-style environment and eval harness for LLM agents doing multi-step content-ops work:** read search
 data, update a sheet, fix drafts in a CMS, post to Slack, and get graded on what actually changed.
 
-> **Status: in progress.** Everything up to the summary tables works. The results page comes next. No model results
-> yet.
+> **Status: in progress.** Everything is built. The model results are still to come.
 
 ## How it works
 
@@ -56,6 +55,9 @@ python -m workflow_env run --agents scripted gemini:MODEL_NAME --seeds 100-102 -
 
 # success rates, steps, tool errors, tokens, cost and failure reasons
 python -m workflow_env summary runs/first.jsonl
+
+# the same as one HTML page, with a failed episode per task and agent to read step by step
+python -m workflow_env report runs/first.jsonl --out results.html
 ```
 
 | Agent | What it's for |
