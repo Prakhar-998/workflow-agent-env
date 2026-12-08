@@ -106,14 +106,21 @@ def row_values(state: EpisodeState, tab: str, key: str, equals: Mapping[str, Map
 
 
 def briefs_name_query(state: EpisodeState, tab: str, key: str, column: str, equals: Mapping[str, str]) -> Outcome:
-    """Each page's brief names the expected query and none of the page's other queries."""
+    """Each page's brief names the expected query and none of the page's other queries.
+
+    A page's title is also one of its queries. "Update the System Design tutorial" names the page, not the query, so
+    the title only counts as a query in lower case, the way queries are written."""
     rows = _rows(state, tab)
     by_key = _by_key(rows, key)
     good = 0
     for page, query in equals.items():
         known = {f.query for f in state.world.facts if f.page == page and f.query}
-        texts = [row[column].lower() for row in by_key.get(_key(page), [])]
-        good += bool(texts) and all({q for q in known if q in text} == {query} for text in texts)
+        title = page.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+
+        def named(text: str, known: Collection[str] = known, title: str = title, query: str = query) -> set[str]:
+            return {q for q in known if q in (text if q == title != query else text.lower())}
+        texts = [row[column] for row in by_key.get(_key(page), [])]
+        good += bool(texts) and all(named(text) == {query} for text in texts)
     return Outcome(good / len(equals) * _focus(equals, rows), f"{good} of {len(equals)} briefs name the right query")
 
 

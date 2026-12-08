@@ -3,6 +3,8 @@ from dataclasses import replace
 import pytest
 
 from workflow_env.grading import CheckSpec, checks, grade, judge
+from workflow_env.grading.answers import resolve
+from workflow_env.tasks import load_tasks
 from workflow_env.world import EpisodeState, Message, WorldSpec, generate, truth
 
 WORLD = generate(WorldSpec(drafts=2, drafts_without_meta=1, broken_links=(("no_replacement", 1),)), "grading", 0)
@@ -100,3 +102,23 @@ def test_meta_rubric_sees_only_changed_descriptions(state):
     prompts = []
     judge(state, "meta_quality", lambda p: prompts.append(p) or "")
     assert prompts[0].count("Meta description:") == 1 and "NEW" in prompts[0]
+
+
+def test_a_brief_may_mention_the_page_by_its_title():
+    """Found in a real episode: the title of a page is also one of its search queries."""
+    world = load_tasks()["decay_refresh_briefs"].world(101)
+    page, query = next((p, q) for p, q in resolve("truth.decay.top3_queries", world).items()
+                       if q not in p.replace("-", " "))
+    title = page.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+    other = next(f.query for f in world.facts if f.page == page and f.query and f.query not in (title, query))
+
+    def score(brief):
+        state = EpisodeState.start(world)
+        state.tabs["Briefs"].append([page, "1", "1", brief])
+        return checks.briefs_name_query(state, "Briefs", "page", "brief", {page: query}).score
+
+    assert score(f"Update the {title.title()} page. Focus on '{query}'.") == 1
+    assert score(f"Focus on '{query.capitalize()}'.") == 1
+    assert score(f"Focus on '{title}' and '{query}'.") == 0  # hedging between two queries
+    assert score(f"Focus on '{query}' and '{other.title()}'.") == 0
+    assert score(f"Update the {title.title()} page.") == 0
