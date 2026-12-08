@@ -64,6 +64,10 @@ class QuotaExhausted(ProviderError):
     """Nothing will work until the quota resets or is raised, so there's no point in trying this model again now."""
 
 
+class RequestTooLarge(ProviderError):
+    """The conversation no longer fits the API plan. Playing the episode again would most likely end the same way."""
+
+
 class WorkClock:
     """A clock that stops while we wait for an API. An agent shouldn't run out of time because of our quota."""
 

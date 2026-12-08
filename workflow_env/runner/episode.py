@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..agents.base import Agent, Usage
-from ..agents.providers.base import ProviderError, QuotaExhausted
+from ..agents.providers.base import ProviderError, QuotaExhausted, RequestTooLarge
 from ..env import WorkflowEnv
 from ..grading import Grade
 from ..types import Action
@@ -30,6 +30,7 @@ class Trajectory:
     grade: Grade | None = None  # None if the episode couldn't be finished
     usage: Usage = Usage()
     error: str | None = None  # the API failed, so this episode says nothing about the agent
+    too_long: bool = False  # the API failed because the conversation got too long for it
 
 
 def run_episode(env: WorkflowEnv, agent: Agent, task_id: str, seed: int) -> Trajectory:
@@ -48,5 +49,6 @@ def run_episode(env: WorkflowEnv, agent: Agent, task_id: str, seed: int) -> Traj
         raise  # no later episode would work either
     except ProviderError as e:
         record.end_reason, record.error = "provider_error", str(e)
+        record.too_long = isinstance(e, RequestTooLarge)
     record.usage = agent.usage
     return record

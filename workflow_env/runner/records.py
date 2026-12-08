@@ -43,7 +43,8 @@ def to_record(run: Trajectory, tier: int, started_at: str, judged: JudgeResult |
         "started_at": started_at, "world": run.world, "prompt": run.prompt,
         "steps": [{"tool": s.action.tool, "arguments": s.action.arguments, "note": s.action.note, "result": s.result}
                   for s in run.steps],
-        "end_reason": run.end_reason, "error": run.error, **grade_fields(run.grade),
+        "end_reason": run.end_reason, "error": run.error, "too_long": run.too_long,
+        **grade_fields(run.grade),
         "judge": None if judged is None else {"verdicts": dict(judged.verdicts), "error": judged.error},
         "input_tokens": run.usage.input_tokens, "output_tokens": run.usage.output_tokens,
         "model_calls": run.usage.model_calls}

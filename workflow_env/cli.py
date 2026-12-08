@@ -26,10 +26,16 @@ HAND_WRITTEN = {"scripted": ScriptedAgent, "do-nothing": DoNothing, "answer-ever
 
 def make_provider(name: str, clock: WorkClock, min_interval_s: float = 0) -> Provider:
     provider, _, model = name.partition(":")
+    made: Provider
     if provider == "gemini" and model:
         from .agents.providers.gemini import GeminiProvider  # only needs the SDK when it's used
-        return Retrying(GeminiProvider(model), clock, min_interval_s=min_interval_s)
-    raise ValueError(f"unknown agent {name!r}; use {', '.join(HAND_WRITTEN)} or gemini:<model>")
+        made = GeminiProvider(model)
+    elif provider == "groq" and model:
+        from .agents.providers.groq import GroqProvider
+        made = GroqProvider(model)
+    else:
+        raise ValueError(f"unknown agent {name!r}; use {', '.join(HAND_WRITTEN)}, gemini:<model> or groq:<model>")
+    return Retrying(made, clock, min_interval_s=min_interval_s)
 
 
 def make_agent(name: str, clock: WorkClock, min_interval_s: float = 0) -> Agent:
@@ -127,7 +133,8 @@ def summary(args: argparse.Namespace) -> int:
         print(_row(s))
     for s in summaries:
         if s.missing or s.api_errors:
-            print(f"\n{s.agent}: {s.missing} episodes missing, {s.api_errors} API errors. Compare with care.")
+            print(f"\n{s.agent}: {s.missing} episodes missing, {s.api_errors} API errors "
+                  f"({s.too_long} too long for the API plan). Compare with care.")
     for s in summaries:
         counts = label_counts([classify(r, tasks) for r in records if r["agent"] == s.agent])
         if any(counts.values()):
@@ -145,7 +152,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = commands.add_parser("play", help="play one episode and print it")
     p.add_argument("task", choices=list(load_tasks()))
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--agent", default="scripted", help="scripted, do-nothing, answer-everything or gemini:<model>")
+    p.add_argument("--agent", default="scripted",
+                   help="scripted, do-nothing, answer-everything, gemini:<model> or groq:<model>")
     p.set_defaults(function=play)
 
     r = commands.add_parser("run", help="run many episodes and save them; run again to continue")
@@ -154,7 +162,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.add_argument("--tiers", nargs="+", type=int, default=[1, 2, 3], choices=[1, 2, 3])
     r.add_argument("--seeds", default="100-102", help="0-99 are for development, 100 and up for reported results")
     r.add_argument("--out", type=Path, required=True, help="a .jsonl file")
-    r.add_argument("--judge", help="gemini:<model> to judge free text; never changes the reward")
+    r.add_argument("--judge", help="gemini:<model> or groq:<model> to judge free text; never changes the reward")
     r.set_defaults(function=run)
 
     for command in (p, r):

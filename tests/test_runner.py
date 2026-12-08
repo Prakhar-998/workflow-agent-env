@@ -4,7 +4,7 @@ import pytest
 from trajectories import PASSING
 
 from workflow_env.agents import DoNothing, LLMAgent, ScriptedAgent, Usage
-from workflow_env.agents.providers import ModelReply, ProviderError, QuotaExhausted, ToolCall
+from workflow_env.agents.providers import ModelReply, ProviderError, QuotaExhausted, RequestTooLarge, ToolCall
 from workflow_env.agents.providers.fake import FakeProvider
 from workflow_env.env import WorkflowEnv
 from workflow_env.runner import load_records, replay, run_episode, run_many, summarise, to_record
@@ -56,6 +56,16 @@ def test_api_failures_are_saved_and_tried_again(tmp_path):
     assert (report.skipped, report.finished) == (1, 1)
     assert len(out.read_text().splitlines()) == 3 and len(load_records([out])) == 2
     assert all(r["error"] is None for r in load_records([out]))
+
+
+def test_too_long_episodes_are_counted_and_not_repeated(tmp_path):
+    out = tmp_path / "a.jsonl"
+    report, _ = go([LLMAgent(FakeProvider([RequestTooLarge("too long"), submit()]))], out, seeds=[0])
+    assert (report.api_errors, report.finished) == (1, 1)
+    report, _ = go([LLMAgent(FakeProvider([]))], out, seeds=[0])
+    assert (report.skipped, report.finished, report.api_errors) == (2, 0, 0)
+    summary, = summarise(load_records([out]))
+    assert (summary.episodes, summary.api_errors, summary.too_long) == (1, 1, 1)
 
 
 def test_a_used_up_quota_stops_that_agent_only(tmp_path):

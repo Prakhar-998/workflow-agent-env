@@ -46,7 +46,8 @@ def run_many(agents: Sequence[Agent], tasks: Mapping[str, Task], task_ids: Seque
     if out.exists():
         drop_partial_line(out)
         existing = load_records([out])
-    done = {key_of(r): r["world"] for r in existing if r["error"] is None}  # API failures are tried again
+    # API failures are tried again, except when the conversation got too long: that would waste the quota every time.
+    done = {key_of(r): r["world"] for r in existing if r["error"] is None or r.get("too_long")}
     report = RunReport()
     for seed in seeds:
         for task_id in task_ids:
