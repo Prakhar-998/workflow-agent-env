@@ -1,17 +1,22 @@
 """Gemini through the google-genai SDK. Install with: pip install "workflow-agent-env[gemini]"."""
 from __future__ import annotations
 
+import importlib
+import importlib.util
 import os
 import re
 from collections.abc import Sequence
 from typing import Any
 
-import httpx
 from google import genai
 from google.genai import errors, types
 
 from ..base import JSON, Usage
 from .base import ModelReply, ProviderError, QuotaExhausted, ToolCall, ToolOutputs, Turn, UserText
+
+# The SDK used httpx up to some version and httpx2 after it. Either may be installed.
+_NETWORK_ERRORS: tuple[type[Exception], ...] = tuple(
+    importlib.import_module(name).TransportError for name in ("httpx", "httpx2") if importlib.util.find_spec(name))
 
 
 class GeminiProvider:
@@ -37,7 +42,7 @@ class GeminiProvider:
                 model=self.model, contents=[_content(t) for t in turns], config=config)
         except errors.APIError as e:
             raise _api_error(e) from e
-        except httpx.TransportError as e:  # includes timeouts
+        except _NETWORK_ERRORS as e:  # includes timeouts
             raise ProviderError(f"network: {type(e).__name__}", retryable=True) from e
         return _reply(response)
 

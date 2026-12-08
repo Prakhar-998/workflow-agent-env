@@ -1,8 +1,12 @@
-"""The Gemini adapter against a fake client. No network and no key."""
+"""The Gemini adapter against a fake client, and the real SDK against a local server. No internet and no key."""
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
-import httpx
 import pytest
+from google import genai
 from google.genai import errors, types
 
 from workflow_env.agents import LLMAgent, Usage
@@ -79,7 +83,6 @@ def api_error(code, *details):
      QuotaExhausted, False, None),
     (api_error(503), ProviderError, True, None),
     (api_error(400), ProviderError, False, None),
-    (httpx.ReadTimeout("slow"), ProviderError, True, None),
 ])
 def test_errors(raised, kind, retryable, wait):
     with pytest.raises(ProviderError) as caught:
@@ -94,3 +97,69 @@ def test_key_comes_from_the_environment(monkeypatch):
         GeminiProvider("m")
     monkeypatch.setenv("GEMINI_API_KEY", "test-value")
     assert GeminiProvider("m").model == "m"
+
+
+# ---------- the real SDK ----------
+
+@pytest.fixture
+def server():
+    """A local stand-in for the API. `server.answer` is a function that returns (status, body)."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.server.body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            status, body = self.server.answer()
+            data = json.dumps(body).encode()
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except OSError:
+                pass  # the client stopped waiting
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+def provider_for(port, timeout_ms=5000):
+    options = types.HttpOptions(base_url=f"http://127.0.0.1:{port}", timeout=timeout_ms)
+    return GeminiProvider("some-model", genai.Client(api_key="test-value", http_options=options))
+
+
+def test_real_sdk_request_and_reply(server):
+    server.answer = lambda: (200, {
+        "candidates": [{"finishReason": "STOP", "content": {"role": "model", "parts": [
+            {"functionCall": {"name": "sheet.read", "args": {"tab": "Briefs"}}, "thoughtSignature": "c2ln"}]}}],
+        "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 2, "thoughtsTokenCount": 3}})
+    provider, specs = provider_for(server.server_port), WorkflowEnv().tool_specs
+    reply = provider.generate("be good", [UserText("hi")], specs)
+    assert (reply.calls[0].name, reply.calls[0].arguments) == ("sheet.read", {"tab": "Briefs"})
+    assert reply.usage == Usage(9, 5, 1)
+    declared = server.body["tools"][0]["functionDeclarations"]
+    assert [d["parametersJsonSchema"] for d in declared] == [s["parameters"] for s in specs]
+    provider.generate("be good", [UserText("hi"), reply, UserText("go on")], specs)
+    assert server.body["contents"][1]["parts"][0]["thoughtSignature"].rstrip("=") == "c2ln"
+
+
+def test_real_sdk_errors(server):
+    def failure():
+        with pytest.raises(ProviderError) as caught:
+            provider_for(port, timeout_ms=500).generate("s", [UserText("hi")], [])
+        return caught.value
+
+    port = server.server_port
+    server.answer = lambda: (429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "slow down",
+                                             "details": [{"retryDelay": "12s"}]}})
+    assert failure().retry_after_s == 12
+    server.answer = lambda: time.sleep(1.5) or (200, {})
+    timeout = failure()
+    assert timeout.retryable and "network" in str(timeout)
+    port = 1  # nothing listens here
+    assert failure().retryable
