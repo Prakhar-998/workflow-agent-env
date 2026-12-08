@@ -143,7 +143,8 @@ def test_real_sdk_request_and_reply(server):
     assert (reply.calls[0].name, reply.calls[0].arguments) == ("sheet.read", {"tab": "Briefs"})
     assert reply.usage == Usage(9, 5, 1)
     declared = server.body["tools"][0]["functionDeclarations"]
-    assert [d["parametersJsonSchema"] for d in declared] == [s["parameters"] for s in specs]
+    sent = [d.get("parametersJsonSchema") or d["parameters_json_schema"] for d in declared]  # spelling varies
+    assert sent == [s["parameters"] for s in specs]
     provider.generate("be good", [UserText("hi"), reply, UserText("go on")], specs)
     assert server.body["contents"][1]["parts"][0]["thoughtSignature"].rstrip("=") == "c2ln"
 
