@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "workflow-agent-env"
+version = "0.1.0"
+description = "An RL-style environment and eval harness for LLM agents doing multi-step content-ops work"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Prakhar Jaiswal" }]
+requires-python = ">=3.10"
+dependencies = ["jsonschema>=4.18"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "mypy>=1.8", "ruff>=0.4", "types-jsonschema"]
+
+[tool.setuptools.packages.find]
+include = ["workflow_env*"]
+
+[tool.setuptools.package-data]
+workflow_env = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+packages = ["workflow_env"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]  # zip(strict=) adds noise where lengths match by construction
