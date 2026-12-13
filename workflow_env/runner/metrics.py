@@ -25,11 +25,11 @@ class Price:
 class Summary:
     agent: str
     episodes: int             # graded ones
-    missing: int              # episodes that other agents finished and this one didn't
+    unfinished: int           # couldn't run within the API plan's request limit; counted as not solved
+    missing: int              # episodes that other agents finished and this one neither finished nor tried
     api_errors: int
-    too_long: int             # API errors because the conversation got too long for the API plan
     successes: int
-    success_low: float        # 95% interval
+    success_low: float        # 95% interval, over graded + unfinished episodes
     success_high: float
     reward: float
     score: float              # partial credit if broken constraints were ignored
@@ -39,12 +39,17 @@ class Summary:
     tokens: float             # per episode, input and output
     cost_usd: float | None    # per episode; None if the price is unknown
     judge_score: float | None
-    by_tier: Mapping[int, float]  # success rate
+    by_tier: Mapping[int, float]  # success rate, unfinished episodes included as not solved
     by_task: Mapping[str, float]
 
     @property
+    def attempted(self) -> int:
+        return self.episodes + self.unfinished
+
+    @property
     def success_rate(self) -> float:
-        return self.successes / self.episodes
+        """Over every episode the agent was given, so an episode it couldn't finish can't raise its score."""
+        return self.successes / self.attempted
 
 
 @dataclass(frozen=True)
@@ -79,9 +84,10 @@ def _judge_scores(records: Sequence[Record]) -> list[float]:
 
 
 def _rates(records: Sequence[Record], field: str) -> dict[Any, float]:
+    """Success rate per value of field. Records without a grade (unfinished) count as not solved."""
     groups = defaultdict(list)
     for r in records:
-        groups[r[field]].append(r["success"])
+        groups[r[field]].append(bool(r["success"]))
     return {k: mean(groups[k]) for k in sorted(groups)}
 
 
@@ -107,16 +113,27 @@ def compare_shared(records: Sequence[Record]) -> list[Shared]:
 
 
 def summarise(records: Sequence[Record], prices: Mapping[str, Price] | None = None) -> list[Summary]:
-    """One summary per agent, best success rate first. API failures are counted but never averaged in."""
-    graded = defaultdict(list)
+    """One summary per agent, best success rate first.
+
+    Episodes that got too long for the API plan are unfinished: they count as not solved in success rates, and are
+    left out of averages such as reward and steps, which need a graded episode. Other API failures are tried again
+    by the runner, so they are counted but never averaged in.
+    """
+    graded: defaultdict[str, list[Record]] = defaultdict(list)
+    too_long: defaultdict[str, dict[tuple[str, int], Record]] = defaultdict(dict)
     for r in records:
         if r["error"] is None:
             graded[r["agent"]].append(r)
+        elif r.get("too_long"):
+            too_long[r["agent"]][r["task"], r["seed"]] = r
     everything = {(r["task"], r["seed"]) for rs in graded.values() for r in rs}
     out = []
     for agent, rs in graded.items():
+        done = {(r["task"], r["seed"]) for r in rs}
+        unfinished = [r for key, r in too_long[agent].items() if key not in done]
+        tried = done | {(r["task"], r["seed"]) for r in unfinished}
         wins, calls = sum(r["success"] for r in rs), [s for r in rs for s in _tool_calls(r)]
-        low, high = wilson(wins, len(rs))
+        low, high = wilson(wins, len(rs) + len(unfinished))
         tokens_in, tokens_out = mean(r["input_tokens"] for r in rs), mean(r["output_tokens"] for r in rs)
         price = (prices or {}).get(agent)
         cost = (tokens_in * price.input + tokens_out * price.output) / 1e6 if price else None
@@ -124,13 +141,12 @@ def summarise(records: Sequence[Record], prices: Mapping[str, Price] | None = No
             cost = 0.0
         judged = _judge_scores(rs)
         out.append(Summary(
-            agent=agent, episodes=len(rs), missing=len(everything) - len(rs),
+            agent=agent, episodes=len(rs), unfinished=len(unfinished), missing=len(everything - tried),
             api_errors=sum(r["agent"] == agent and r["error"] is not None for r in records),
-            too_long=sum(r["agent"] == agent and bool(r.get("too_long")) for r in records),
             successes=wins, success_low=low, success_high=high,
             reward=mean(r["reward"] for r in rs), score=mean(r["score"] for r in rs),
             violation_rate=mean(bool(r["violations"]) for r in rs), steps=mean(len(r["steps"]) for r in rs),
             tool_error_rate=mean(not s["result"]["ok"] for s in calls) if calls else 0.0,
             tokens=tokens_in + tokens_out, cost_usd=cost, judge_score=mean(judged) if judged else None,
-            by_tier=_rates(rs, "tier"), by_task=_rates(rs, "task")))
+            by_tier=_rates([*rs, *unfinished], "tier"), by_task=_rates([*rs, *unfinished], "task")))
     return sorted(out, key=lambda s: (-s.success_rate, -s.reward, s.agent))

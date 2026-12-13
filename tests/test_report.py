@@ -58,9 +58,14 @@ def test_the_example_is_the_failure_with_the_lowest_seed():
     assert "fake, seed 101" in html and "fake, seed 102" not in html
 
 
-def test_too_long_episodes_are_shown():
-    failed = {**record_of(model()), "seed": 101, "error": "x", "too_long": True, "reward": None, "success": None}
-    assert "1 too long for API" in page(record_of(model()), failed)
+def test_unfinished_episodes_are_shown_and_count_as_not_solved():
+    solved = record_of(ScriptedAgent())
+    failed = {**solved, "seed": 101, "error": "x", "too_long": True, "reward": None, "success": None}
+    html = page(solved, failed)
+    assert "<small>1 unfinished</small>" in html and "1 of 2 couldn't run within its API plan" in html
+    assert "<strong>50%</strong>" in html and "left out, not failed" not in html
+    assert "1 of 2<small>1 unfinished</small>" in html  # the by-task cell
+    assert "unfinished</small>" not in page(solved)
 
 
 def test_two_models_are_compared_on_the_same_episodes():
