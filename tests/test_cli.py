@@ -80,7 +80,7 @@ def test_run_reports_a_stopped_agent_and_summary_warns_about_gaps(capsys, monkey
     assert [json.loads(line)["agent"] for line in out.read_text().splitlines()].count("fake") == 2
     assert cli.main(["summary", str(out)]) == 0
     text = capsys.readouterr().out
-    assert "fake: 3 episodes missing, 1 API errors" in text and "| ? |" in text
+    assert "fake: 3 episodes missing, 1 other API errors" in text and "| ? |" in text
 
 
 def test_summary_compares_models_on_shared_episodes(capsys, tmp_path, monkeypatch):

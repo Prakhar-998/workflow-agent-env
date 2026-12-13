@@ -73,16 +73,22 @@ def _leaderboard(summaries: Sequence[Summary], models: Sequence[str]) -> str:
         cost = "?" if s.cost_usd is None else f"${s.cost_usd:.4f}" if s.cost_usd else "$0"
         tiers = "".join(f"<td>{_percent(s.by_tier[t]) if t in s.by_tier else '–'}</td>" for t in (1, 2, 3))
         gaps = f"<small>{s.missing} missing</small>" if s.missing else ""
-        gaps += f"<small>{s.too_long} too long for API</small>" if s.too_long else ""
+        gaps += f"<small>{s.unfinished} unfinished</small>" if s.unfinished else ""
         kind = "model" if s.agent in models else "hand-written"
         rows.append(
             f'<tr><th scope="row">{escape(s.agent)}<small>{kind}</small></th>'
             f'<td><strong>{_percent(s.success_rate)}</strong> <span class="muted">({interval})</span>{bar}</td>{tiers}'
             f"<td>{s.reward:.2f}</td><td>{_percent(s.violation_rate)}</td><td>{s.steps:.1f}</td>"
             f"<td>{_percent(s.tool_error_rate)}</td><td>{s.tokens:,.0f}</td><td>{cost}</td>"
-            f"<td>{s.episodes}{gaps}</td></tr>")
+            f"<td>{s.attempted}{gaps}</td></tr>")
     return _table(("Agent", "Success (95% interval)", "Tier 1", "Tier 2", "Tier 3", "Reward", "Broke a rule", "Steps",
                    "Tool errors", "Tokens", "Cost", "Episodes"), rows)
+
+
+def _unfinished_note(summaries: Sequence[Summary]) -> str:
+    lines = [f"<li><strong>{escape(s.agent)}</strong>: {s.unfinished} of {s.attempted} couldn't run within its API "
+             "plan's request limit.</li>" for s in summaries if s.unfinished]
+    return f'<ul class="notice">{"".join(lines)}</ul>' if lines else ""
 
 
 def _shared(records: Sequence[Record]) -> str:
@@ -96,13 +102,16 @@ def _shared(records: Sequence[Record]) -> str:
 
 
 def _by_task(records: Sequence[Record], agents: Sequence[str], tasks: Mapping[str, Task]) -> str:
+    """records: graded and unfinished episodes. Unfinished ones count as not solved and are named in the cell."""
     rows = []
     for task in tasks.values():
         cells = ""
         for agent in agents:
-            wins = [r["success"] for r in records if (r["agent"], r["task"]) == (agent, task.id)]
+            mine = [r for r in records if (r["agent"], r["task"]) == (agent, task.id)]
+            wins, unfinished = [bool(r["success"]) for r in mine], sum(r["error"] is not None for r in mine)
             shade = round(40 * sum(wins) / len(wins)) if wins else 0
             text = f"{sum(wins)} of {len(wins)}" if wins else "–"
+            text += f"<small>{unfinished} unfinished</small>" if unfinished else ""
             cells += f'<td style="background:color-mix(in srgb, var(--accent) {shade}%, transparent)">{text}</td>'
         rows.append(f'<tr><th scope="row">{task.id}<small>tier {task.tier}</small></th>{cells}</tr>')
     return _table(("Task", *map(escape, agents)), rows)
@@ -148,6 +157,8 @@ def _examples(records: Sequence[Record], agents: Sequence[str], tasks: Mapping[s
 def render(records: Sequence[Record], summaries: Sequence[Summary], tasks: Mapping[str, Task]) -> str:
     graded = [r for r in records if r["error"] is None]
     agents = [s.agent for s in summaries]
+    done = {key_of(r) for r in graded}
+    unfinished = [r for r in records if r["error"] is not None and r.get("too_long") and key_of(r) not in done]
     models = [a for a in agents if a in model_names(graded)]
     explained = models or agents  # failures of the hand-written agents are only interesting without models
     labels = {key_of(r): classify(r, tasks) for r in graded if r["agent"] in explained}
@@ -172,12 +183,13 @@ what changed, not on what they say they did. <a href="{REPO}">Code, tasks and de
 <h2>Leaderboard</h2>
 <p>Success means everything was right and no rule was broken. The thin line on each bar is the 95% interval. It covers
 luck on these tasks and says nothing about other tasks. Steps, tokens and cost are averages per episode.
-Episodes that got too long for a free API plan are left out, not failed. They tend to be the hard ones, so an agent
-with many of them looks better than it is.</p>
+An episode that got too long for the agent's API plan is <strong>unfinished</strong>: it counts as not solved,
+so it can't make an agent look better, and it has no reward or step count.</p>
+{_unfinished_note(summaries)}
 {_leaderboard(summaries, models)}
 {_shared(graded)}
 <h2>Success by task</h2>
-{_by_task(graded, agents, played)}
+{_by_task(graded + unfinished, agents, played)}
 <h2>Why episodes failed</h2>
 <p>Simple rules assign these labels, and an episode can have several. They are approximate:
 <a href="{REPO}/blob/main/docs/decisions.md#failure-taxonomy">known blind spots</a>.</p>

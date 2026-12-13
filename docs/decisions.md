@@ -254,12 +254,16 @@ that can call tools, and Groq caches its repeated prompts. In this loop the prom
 **Same loop, prompt and tools for every model.** Only the provider class differs. Each model keeps its default
 settings, so this compares models as they come, not at their best.
 
-**Conversations that get too long are left out, not failed.** Groq's free plan accepts at most 8,000 tokens per minute,
-and a single larger request is always refused. That's a limit of the plan, not a mistake of the model. These episodes
-are saved, counted on the results page and not tried again.
-*The catch:* long episodes tend to be the hard ones, so leaving them out flatters the model. So the
-results page also compares the models on only the episodes that all of them finished, and shows how many each one
-solved that no other did. That comparison is fair, but it still says little about very long episodes.
+**Conversations that get too long are unfinished, and count as not solved.** Groq's free plan accepts at most 8,000
+tokens per minute, and a single larger request is always refused. That's a limit of the plan, not a mistake of the
+model. These episodes are saved and not tried again. The success rate and its interval are over every episode the
+model was given, so an unfinished one counts as not solved, and the results page names how many there were ("3 of 25
+couldn't run within its API plan's request limit"). Averages that need a grade, such as reward and steps, leave them out.
+*Why not leave them out:* long episodes tend to be the hard ones, so dropping them would flatter the model, and
+quietly. Counting them as not solved can only make a model look worse, never better.
+*The catch:* the model might have solved some of them on a bigger plan, so for that model the success rate is a lower
+bound. The results page also compares the models on only the episodes that all of them finished, which is fair to
+both, but says little about very long episodes.
 
 **A broken tool call counts against the model.** Groq refuses to pass on a call it can't parse and returns an error. It
 looks like an API failure, but the model wrote it. The agent treats it as a reply without a tool call and gets the same

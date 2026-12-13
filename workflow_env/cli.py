@@ -98,7 +98,7 @@ def _row(s: Summary) -> str:
     tiers = " / ".join(f"{s.by_tier[t]:.0%}" if t in s.by_tier else "-" for t in (1, 2, 3))
     return (f"| {s.agent} | {s.success_rate:.0%} ({s.success_low:.0%}-{s.success_high:.0%}) | {tiers} | {s.reward:.2f} "
             f"| {s.violation_rate:.0%} | {s.steps:.1f} | {s.tool_error_rate:.0%} | {s.tokens:,.0f} | {cost} "
-            f"| {s.episodes} |")
+            f"| {s.attempted}{f' ({s.unfinished} unfinished)' if s.unfinished else ''} |")
 
 
 def _load(args: argparse.Namespace) -> tuple[dict[str, Task], list[Record], list[Summary]]:
@@ -132,9 +132,12 @@ def summary(args: argparse.Namespace) -> int:
     for s in summaries:
         print(_row(s))
     for s in summaries:
-        if s.missing or s.api_errors:
-            print(f"\n{s.agent}: {s.missing} episodes missing, {s.api_errors} API errors "
-                  f"({s.too_long} too long for the API plan). Compare with care.")
+        if s.unfinished:
+            print(f"\n{s.agent}: {s.unfinished} of {s.attempted} couldn't run within the API plan's request limit. "
+                  "They count as not solved.")
+        other_errors = s.api_errors - s.unfinished
+        if s.missing or other_errors:
+            print(f"\n{s.agent}: {s.missing} episodes missing, {other_errors} other API errors. Compare with care.")
     shared = compare_shared(records)
     if shared:
         print(f"\nOn the {shared[0].episodes} episodes that every model finished:")

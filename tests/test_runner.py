@@ -65,7 +65,7 @@ def test_too_long_episodes_are_counted_and_not_repeated(tmp_path):
     report, _ = go([LLMAgent(FakeProvider([]))], out, seeds=[0])
     assert (report.skipped, report.finished, report.api_errors) == (2, 0, 0)
     summary, = summarise(load_records([out]))
-    assert (summary.episodes, summary.api_errors, summary.too_long) == (1, 1, 1)
+    assert (summary.episodes, summary.unfinished, summary.attempted, summary.api_errors) == (1, 1, 2, 1)
 
 
 def test_a_used_up_quota_stops_that_agent_only(tmp_path):
@@ -158,6 +158,24 @@ def fake_record(agent="m", task="a", seed=0, tier=1, reward=1.0, **extra):
     return {"agent": agent, "task": task, "seed": seed, "tier": tier, "error": None, "reward": reward, "score": 1.0,
             "success": reward == 1, "violations": [] if reward else [{}], "steps": steps, "judge": None,
             "input_tokens": 1000, "output_tokens": 100, "model_calls": 3, **extra}
+
+
+def test_unfinished_episodes_count_as_not_solved():
+    records = [fake_record(), fake_record(seed=1), fake_record(task="b", tier=2),
+               fake_record(seed=2, error="too long", too_long=True, reward=None, success=None),
+               fake_record("n", seed=2)]
+    m, n = sorted(summarise(records), key=lambda s: s.agent)
+    assert (m.agent, m.episodes, m.unfinished, m.attempted, m.successes) == ("m", 3, 1, 4, 3)
+    assert m.success_rate == 0.75 and m.missing == 0  # unfinished, not missing
+    assert m.by_tier == {1: pytest.approx(2 / 3), 2: 1.0} and m.by_task["a"] == pytest.approx(2 / 3)
+    assert m.reward == 1.0 and m.steps == 3  # averages only over graded episodes
+    assert (n.unfinished, n.missing) == (0, 3)
+
+
+def test_an_unfinished_episode_finished_later_is_not_counted_twice():
+    too_long = fake_record(error="too long", too_long=True, reward=None, success=None)
+    m, = summarise([too_long, fake_record()])
+    assert (m.episodes, m.unfinished, m.attempted) == (1, 0, 1)
 
 
 def test_summary_numbers():
